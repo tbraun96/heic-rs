@@ -7,7 +7,7 @@ const W: usize = 16;
 const H: usize = 16;
 
 /// One 16x16 luma-only CTB, deblocking enabled unless `disabled`.
-fn mk_info(disabled: bool) -> FilterInfo {
+pub(super) fn mk_info(disabled: bool) -> FilterInfo {
     FilterInfo {
         bit_depth_y: 8,
         bit_depth_c: 8,
