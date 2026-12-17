@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HEVC decoding takes about a fifth less time, with the same samples and the same MSRV, and still no
+  `unsafe`: CABAC decisions, the inverse transform, the luma deblocking filter and the reference
+  samples of intra prediction do less work per sample or leave the compiler more of it to vectorise.
+
 ## [0.1.5] - 2026-11-21
 
 Camera and phone files that decoded wrongly or not at all: 4:2:2 and 4:4:4 pictures, and colour
