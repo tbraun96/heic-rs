@@ -77,12 +77,12 @@ const fn sub<const N: usize>() -> [[i16; N]; N] {
 }
 
 /// 4-point DCT-II matrix.
-pub(super) const M4: [[i16; 4]; 4] = sub::<4>();
+pub(in crate::hevc) const M4: [[i16; 4]; 4] = sub::<4>();
 /// 8-point DCT-II matrix.
-pub(super) const M8: [[i16; 8]; 8] = sub::<8>();
+pub(in crate::hevc) const M8: [[i16; 8]; 8] = sub::<8>();
 /// 16-point DCT-II matrix.
-pub(super) const M16: [[i16; 16]; 16] = sub::<16>();
+pub(in crate::hevc) const M16: [[i16; 16]; 16] = sub::<16>();
 /// 32-point DCT-II matrix.
-pub(super) const M32: [[i16; 32]; 32] = sub::<32>();
+pub(in crate::hevc) const M32: [[i16; 32]; 32] = sub::<32>();
 /// 4-point DST-VII matrix.
-pub(super) const MDST: [[i16; 4]; 4] = DST_DATA;
+pub(in crate::hevc) const MDST: [[i16; 4]; 4] = DST_DATA;

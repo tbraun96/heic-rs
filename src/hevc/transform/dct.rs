@@ -12,7 +12,7 @@ mod matrix;
 
 #[cfg(test)]
 pub(crate) use matrix::{DCT_MATRIX, DST_MATRIX};
-use matrix::{M4, M8, M16, M32, MDST};
+pub(in crate::hevc) use matrix::{M4, M8, M16, M32, MDST};
 
 #[cfg(any(test, feature = "bench"))]
 #[path = "dct_in_place.rs"]

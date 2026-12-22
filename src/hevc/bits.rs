@@ -130,15 +130,13 @@ impl<'a> BitReader<'a> {
     }
 }
 
-/// Writes bits MSB-first; used only by the synthetic-stream builder.
-#[cfg(any(test, feature = "bench"))]
+/// Writes bits MSB-first: the encoder's parameter sets and slice headers.
 #[derive(Default, Debug)]
 pub struct BitWriter {
     pub bytes: alloc::vec::Vec<u8>,
     nbits: usize,
 }
 
-#[cfg(any(test, feature = "bench"))]
 impl BitWriter {
     /// Appends the low `n` bits of `v`.
     pub fn put(&mut self, v: u32, n: u32) {

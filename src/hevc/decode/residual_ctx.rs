@@ -21,9 +21,11 @@ const SIG_PATTERN: [[u8; 16]; 4] = [
 const FLAT: [u8; 16] = [0; 16];
 
 /// Derives `scanIdx` (clause 7.4.9.11): 0 diagonal, 1 horizontal, 2 vertical.
-pub fn scan_index(d: &Dec<'_>, log2_size: usize, c_idx: usize, pred_mode: u8) -> usize {
+///
+/// `cat` is `ChromaArrayType`.
+pub fn scan_index(cat: u8, log2_size: usize, c_idx: usize, pred_mode: u8) -> usize {
     let mode_dependent =
-        log2_size == 2 || (log2_size == 3 && c_idx == 0) || (log2_size == 3 && d.cat == 3);
+        log2_size == 2 || (log2_size == 3 && c_idx == 0) || (log2_size == 3 && cat == 3);
     if !mode_dependent {
         return 0;
     }
@@ -36,16 +38,21 @@ pub fn scan_index(d: &Dec<'_>, log2_size: usize, c_idx: usize, pred_mode: u8) ->
     }
 }
 
-/// Decodes `last_sig_coeff_x/y_prefix` and their suffixes (clause 9.3.3.10).
-pub fn last_position(d: &mut Dec<'_>, log2_size: usize, c_idx: usize) -> (usize, usize) {
-    let (ctx_offset, ctx_shift) = if c_idx == 0 {
+/// `ctxOffset` and `ctxShift` of `last_sig_coeff_x/y_prefix` (clause 9.3.4.2.3).
+pub fn last_ctx(log2_size: usize, c_idx: usize) -> (usize, usize) {
+    if c_idx == 0 {
         (
             3 * (log2_size - 2) + ((log2_size - 1) >> 2),
             (log2_size + 1) >> 2,
         )
     } else {
         (15, log2_size - 2)
-    };
+    }
+}
+
+/// Decodes `last_sig_coeff_x/y_prefix` and their suffixes (clause 9.3.3.10).
+pub fn last_position(d: &mut Dec<'_>, log2_size: usize, c_idx: usize) -> (usize, usize) {
+    let (ctx_offset, ctx_shift) = last_ctx(log2_size, c_idx);
     let c_max = (log2_size << 1) - 1;
     let mut prefix = [0usize; 2];
     for (k, base) in [off::LAST_X, off::LAST_Y].into_iter().enumerate() {
@@ -87,7 +94,7 @@ pub struct SigCtx {
 impl SigCtx {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        d: &Dec<'_>,
+        csbf: &[u8],
         log2_size: usize,
         c_idx: usize,
         xs: usize,
@@ -114,10 +121,10 @@ impl SigCtx {
         }
         let mut prev = 0usize;
         if xs + 1 < sb_n {
-            prev += d.csbf[ys * sb_n + xs + 1] as usize;
+            prev += csbf[ys * sb_n + xs + 1] as usize;
         }
         if ys + 1 < sb_n {
-            prev += (d.csbf[(ys + 1) * sb_n + xs] as usize) << 1;
+            prev += (csbf[(ys + 1) * sb_n + xs] as usize) << 1;
         }
         let add = if c_idx == 0 {
             let size = if log2_size == 3 {

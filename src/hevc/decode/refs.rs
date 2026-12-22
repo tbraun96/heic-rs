@@ -143,7 +143,7 @@ fn mark(avail: &mut [bool; 129], at: usize, len: usize) {
 }
 
 /// Reference sample substitution (clause 8.4.4.2.2).
-fn substitute(r: &mut Refs, avail: &[bool; 129], total: usize, bit_depth: u8) {
+pub(in crate::hevc) fn substitute(r: &mut Refs, avail: &[bool; 129], total: usize, bit_depth: u8) {
     if avail[..total].iter().all(|&a| !a) {
         let mid = 1u16 << (bit_depth - 1);
         r.buf[..total].fill(mid);
