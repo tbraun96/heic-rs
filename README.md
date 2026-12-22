@@ -7,10 +7,13 @@
 
 # heic-rs
 
-**The pure-Rust HEIC / HEIF image decoder.**
+**The pure-Rust HEIC / HEIF image decoder and encoder.**
 
 No C toolchain. No `unsafe`. `no_std`-friendly, wasm-ready, MIT OR Apache-2.0 —
 and **4.28× faster** than the AGPL alternative on a 2048×1536 image of twelve tiles.
+<!-- encode-headline:start -->
+Encodes lossless HEIC **22.7× faster** than the fastest other pure-Rust encoder (heifer 1.9.0, Lossless, Fast) on the Kodak suite.
+<!-- encode-headline:end -->
 
 [![crates.io](https://img.shields.io/crates/v/heic-rs.svg?style=flat-square&color=12B981)](https://crates.io/crates/heic-rs)
 [![docs.rs](https://img.shields.io/docsrs/heic-rs?style=flat-square)](https://docs.rs/heic-rs)
@@ -32,7 +35,8 @@ and **4.28× faster** than the AGPL alternative on a 2048×1536 image of twelve 
 
 **What it is.** `heic-rs` reads the HEIC and HEIF files an iPhone or a Mac produces — the ISOBMFF
 container, the HEVC still-picture bitstream inside it, the grid of tiles a photograph is stored as,
-the rotation and the colour — and gives you RGB, RGBA, BGR, grey or 16-bit pixels. All of it is
+the rotation and the colour — and gives you RGB, RGBA, BGR, grey or 16-bit pixels. It also writes
+them: lossless HEIC that decodes back to exactly the bytes that went in, or lossy HEIC. All of it is
 Rust. There is no `libheif`, no `libde265`, no `cmake`, no `build.rs` that shells out, and no
 `unsafe` block anywhere in the chain.
 
@@ -48,7 +52,7 @@ useful on its own. See [who builds this](#who-builds-this).
 
 ```toml
 [dependencies]
-heic-rs = "0.1"
+heic-rs = "0.2"
 ```
 
 ## Performance at a glance
@@ -99,11 +103,17 @@ chain:
 - The HEVC still-picture intra decoder: NAL and parameter set parsing, CABAC, the coding quadtree,
   intra prediction, the inverse transforms, dequantisation, deblocking and SAO. Main, Main 10 and
   Main Still Picture; 4:2:0, 4:2:2, 4:4:4 and monochrome; 8-bit and 10-bit.
+- Lossless coding (`cu_transquant_bypass_flag`) and the identity matrix, from the range extensions.
 - Tile and colour parallelism behind the default-on `parallel` feature.
+- **Encoding**, since 0.2.0: 8-bit RGB, RGBA, BGR, BGRA or grey pixels to a HEIC file. Lossless is
+  HEVC 4:4:4 with `cu_transquant_bypass_flag` and the identity matrix, and decodes back to exactly
+  the input bytes; lossy is HEVC Main 4:2:0 with a quality from 0 to 100. Alpha, grids of 512×512
+  tiles for large images, and parallel encoding of tiles and slices.
 
-`probe()` reads the container and never decodes pixels. `decode()` produces an `Image`. A bitstream
-that uses a coding tool this decoder does not implement — inter prediction, dependent slices, the
-range extensions — comes back as `Error::Unsupported` naming that tool, never as wrong pixels.
+`probe()` reads the container and never decodes pixels. `decode()` produces an `Image`; `encode()`
+produces a file. A bitstream that uses a coding tool this decoder does not implement — inter
+prediction, dependent slices, RDPCM and the other range-extension tools beyond 4:4:4, monochrome
+and lossless coding — comes back as `Error::Unsupported` naming that tool, never as wrong pixels.
 
 ## Why pure Rust
 
@@ -143,7 +153,7 @@ the permissive option.
 
 ```toml
 [dependencies]
-heic-rs = "0.1"
+heic-rs = "0.2"
 ```
 
 Inspect a file without decoding it. This path works today:
@@ -174,12 +184,24 @@ let info = heic_rs::io::probe_file("photo.heic")?;
 let image = heic_rs::io::decode_file("photo.heic", &DecodeOptions::default())?;
 ```
 
+Encode pixels to a HEIC file, losslessly or at a quality:
+
+```rust
+use heic_rs::{encode, EncodeOptions, Image, PixelLayout};
+
+let image = Image { data: rgb_bytes, width, height, layout: PixelLayout::Rgb8 };
+let exact = encode(&image, &EncodeOptions::lossless())?; // decodes back to rgb_bytes
+let small = encode(&image, &EncodeOptions::lossy(60))?;
+std::fs::write("out.heic", small)?;
+```
+
 Runnable versions live in `examples/`:
 
 ```
 cargo run --example probe -- photo.heic
 cargo run --example decode -- photo.heic
 cargo run --example to_png -- photo.heic out.png
+cargo run --release --example encode -- in.png out.heic lossless
 cargo run --release --example throughput -- path/to/a/directory/of/heics
 ```
 
@@ -231,6 +253,15 @@ pub struct ImageInfo {
     // has_exif, has_icc, brand
 }
 
+pub fn encode(image: &Image, options: &EncodeOptions) -> Result<Vec<u8>, Error>;
+
+pub struct EncodeOptions {
+    pub quality: Quality,          // EncodeOptions::lossless() or EncodeOptions::lossy(0..=100)
+    pub threads: Option<usize>,
+}
+
+pub enum Quality { Lossless, Lossy(u8) }
+
 // std feature only:
 pub mod io {
     pub fn decode_file<P: AsRef<Path>>(path: P, options: &DecodeOptions) -> Result<Image, Error>;
@@ -279,7 +310,7 @@ The core is `no_std` + `alloc`. Turn off default features to drop `std`, the `io
 
 ```toml
 [dependencies]
-heic-rs = { version = "0.1", default-features = false }
+heic-rs = { version = "0.2", default-features = false }
 ```
 
 CI checks the wasm target on every push:
@@ -307,6 +338,58 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 The charts [at the top of this page](#performance-at-a-glance) are drawn from the tables in this
 section, by the script that also checks the two still agree.
+
+### Encoding
+
+Measured on an Apple M3 Max against every pure-Rust HEIC or HEVC encoder that works, and against
+libheif with x265 for context: 8-bit RGB in memory to a file in memory, the median of five rounds
+after a warm-up, every output decoded back and scored. [`bench/encode/`](bench/encode/README.md) has
+the method, the survey of who was measured and why, all four lossy qualities, and the synthetic
+images; these tables are printed from its `results.jsonl` by `bench/encode/summary.py`, and CI fails
+if they stop agreeing.
+
+<!-- encode-summary:start -->
+Lossless, Kodak suite (24 images):
+
+| Encoder | Configuration | Total time | MP/s | vs heic-rs | Total size | Size vs heic-rs | Exact |
+|---|---|---:|---:|---:|---:|---:|---:|
+| heic-rs 0.2.0 | lossless | 127 ms | 74.5 | 1.0x | 17.42 MB | 1.000 | 24/24 |
+| oxideav-heif 0.0.16 | pcm (uncompressed) | 659 ms | 14.3 | 5.2x slower | 28.42 MB | 1.631 | 24/24 |
+| heic-rs 0.2.0 | lossless, 1 thread | 724 ms | 13.0 | 5.7x slower | 17.42 MB | 1.000 | 24/24 |
+| libheif + x265 1.23.7 / 4.4 | lossless 4:4:4, matrix 0, preset ultrafast | 1,182 ms | 8.0 | 9.3x slower | 18.56 MB | 1.065 | 24/24 |
+| heifer 1.9.0 | Lossless, Fast | 2,881 ms | 3.3 | 22.7x slower | 17.45 MB | 1.002 | 24/24 |
+| libheif + x265 1.23.7 / 4.4 | lossless 4:4:4, matrix 0, preset slow (libheif's default) | 3,059 ms | 3.1 | 24.2x slower | 16.67 MB | 0.957 | 24/24 |
+| still265 0.6.1 | RGB 4:4:4 qp0, Fast (near-lossless) | 4,672 ms | 2.0 | 36.9x slower | 18.49 MB | 1.062 | 0/24 |
+| jflib-img-heif 0.2.2 | IOF_LOSSLESS | 4,873 ms | 1.9 | 38.5x slower | 17.82 MB | 1.023 | 24/24 |
+| hpvca 0.2.4 | lossless 4:4:4, Fast | 4,994 ms | 1.9 | 39.4x slower | 16.99 MB | 0.975 | 24/24 |
+| heifer 1.9.0 | Lossless, Medium | 5,240 ms | 1.8 | 41.4x slower | 16.54 MB | 0.949 | 24/24 |
+| heifer 1.9.0 | Lossless, Fast, 1 thread | 6,456 ms | 1.5 | 51.0x slower | 17.45 MB | 1.002 | 24/24 |
+
+Lossy at matched quality, Kodak suite: for each encoder, the setting (of qualities 30, 50, 70, 90) whose PSNR is nearest heic-rs's at quality 70:
+
+| Encoder | Setting | Mean RGB PSNR | Total size | Total time | vs heic-rs |
+|---|---|---:|---:|---:|---:|
+| heic-rs 0.2.0 | q70 | 41.50 dB | 3,358 KB | 192 ms | 1.0x |
+| libheif + x265 1.23.7 / 4.4 | 4:2:0 q70, preset ultrafast | 42.49 dB | 4,064 KB | 966 ms | 5.0x slower |
+| heifer 1.9.0 | 4:2:0 q90, Fast | 41.74 dB | 3,474 KB | 1,495 ms | 7.8x slower |
+| nanocodec 0.13.1 | qp26 | 40.67 dB | 2,764 KB | 2,164 ms | 11.3x slower |
+| still265 0.6.1 | qp15, Fast | 41.33 dB | 3,232 KB | 3,269 ms | 17.0x slower |
+| jflib-img-heif 0.2.2 | 4:2:0 q90 | 40.94 dB | 3,002 KB | 4,050 ms | 21.1x slower |
+| libheif + x265 1.23.7 / 4.4 | 4:2:0 q70, preset slow (libheif's default) | 42.19 dB | 3,607 KB | 4,474 ms | 23.3x slower |
+| effectcraft-hevcenc 0.9.2 | constant qp15 | 41.14 dB | 3,151 KB | 4,584 ms | 23.9x slower |
+| oxideav-heif 0.0.16 | qp15 | 41.21 dB | 3,276 KB | 4,762 ms | 24.8x slower |
+| heifer 1.9.0 | 4:2:0 q90, Medium | 42.04 dB | 3,535 KB | 4,782 ms | 24.9x slower |
+| hpvca 0.2.4 | 4:2:0 q90, Fast | 40.18 dB | 2,626 KB | 5,804 ms | 30.2x slower |
+| zvidlib-hevc-encoder 0.5.1015 | qp15, RGBA in | 40.49 dB | 3,204 KB | 8,500 ms | 44.3x slower |
+<!-- encode-summary:end -->
+
+Where heic-rs loses: x265 at libheif's default preset makes smaller files — a few percent in
+lossless, and more quality per byte in lossy — because it searches far more than heic-rs does;
+heic-rs is built for speed, and it is the slowest row of the lossy table that buys x265 its sizes.
+Nominal qualities mean different things to different encoders, which is why the lossy comparison is
+made at matched PSNR rather than at matched settings. heic-rs uses every core even on one image: a
+picture is coded as independent slices of 128 rows, and a large image as a grid of 512×512 tiles;
+the split depends only on the image size, so the output is the same on any number of threads.
 
 ### Against the AGPL alternative
 
@@ -540,6 +623,17 @@ Comparing against the OS decoder is deliberate. Differential-testing against ano
 means inheriting that implementation's bugs as "expected" output, and in this case it would also mean
 running AGPL or LGPL code in our test harness. The platform decoder is independent of both problems.
 
+### The encoder
+
+The encoder's correctness is a property, not a tolerance: in lossless mode the decoded pixels equal
+the input. `tests/encode_roundtrip.rs` reads PNGs with the `png` crate — a 1×1 pixel, 17×13, a
+gradient, noise, RGBA with varying and with opaque alpha, grey, a 530×520 grid, and the synthetic
+photo, gradient and checkerboard above — encodes each, decodes it with `heic-rs`, and requires the
+bytes to be equal. A second CI job decodes every one of those files with libheif's `heif-dec`, which
+shares no code with this crate, and requires the same. The `encode` fuzz target checks the same
+property on arbitrary images. In the other direction, `tests/lossless_conformance.rs` decodes
+lossless files written by x265 and requires the source's bytes.
+
 ## Supported and not supported
 
 Supported:
@@ -549,6 +643,9 @@ Supported:
 - Transform properties: `irot` (rotation), `imir` (mirror), `clap` (clean aperture).
 - EXIF and ICC profile extraction.
 - 8-bit and 10-bit samples; 4:2:0, 4:2:2, 4:4:4, and monochrome chroma formats.
+- Lossless pictures (`cu_transquant_bypass_flag`) and the identity matrix (`matrix_coefficients` 0).
+- Encoding 8-bit RGB, RGBA, BGR, BGRA and grey: lossless (bit-exact, HEVC 4:4:4) or lossy (HEVC
+  Main 4:2:0), with alpha and grids.
 
 Grid support is not optional for reading real files. macOS `sips` begins tiling above 512 px on a
 side, so anything larger is stored as a `grid` derivation of 512x512 tiles: a 1024x1024 image becomes
@@ -562,9 +659,10 @@ Not supported, and reported as `Error::Unsupported` with a message naming the re
   family, and this crate does not decode it.
 - Image sequences and animation.
 - `iovl` overlay derivation.
-- Encoding. This is a decoder.
+- Encoding 16-bit samples, lossy 4:4:4, and image sequences.
 - Inter prediction, P and B slices, and multi-picture sequences: this decodes still pictures.
-- Dependent slice segments, and the multilayer, 3D, screen-content and range extensions.
+- Dependent slice segments; the multilayer, 3D and screen-content extensions; and the
+  range-extension tools RDPCM, extended precision and CABAC bypass alignment.
 
 ## Questions people ask
 
@@ -603,7 +701,15 @@ real photograph. `heic-rs` composes grids, and that is also where its speed come
 explicitly rather than producing wrong pixels. Use [`avif-decode`](https://crates.io/crates/avif-decode)
 or [`image`](https://crates.io/crates/image) for that.
 
-**Does it encode HEIC?** No, and encoding is not on the roadmap. This is a decoder.
+**Does it encode HEIC?** Yes, since 0.2.0. `encode(&image, &EncodeOptions::lossless())` writes a
+file that decodes back to exactly the input bytes — HEVC 4:4:4 with `cu_transquant_bypass_flag` and
+the identity matrix — and `EncodeOptions::lossy(quality)` writes HEVC Main 4:2:0. It is the fastest pure-Rust HEIC encoder we
+could find, by a wide margin; [the tables](#encoding) give the numbers and the cases where x265 makes
+smaller files.
+
+**Is there a pure-Rust HEIC encoder?** Several; [`bench/encode/`](bench/encode/README.md) lists
+every one we found and measures each that works. This one is MIT OR Apache-2.0, has no `unsafe`,
+and runs in `no_std` and wasm like the decoder.
 
 **Is the output identical to Apple's?** Where the chroma is constant — a solid colour, an achromatic
 checkerboard — yes, bit for bit, including a 2×2 grid. Everywhere else it is within a rounding-tie
@@ -658,7 +764,10 @@ If `heic-rs` is useful to you, a star on the repository is how other people find
 4. Portable SIMD in `src/color/kernel.rs` once `std::simd` stabilises.
 5. Consider `iovl` overlay derivation and 12-bit samples, in that order.
 
-Encoding is not on the roadmap.
+6. ~~Encoding.~~ **Done in 0.2.0:** lossless and lossy, pure Rust, measured against every
+   pure-Rust encoder in [`bench/encode/`](bench/encode/README.md). Next for the encoder: smaller
+   lossy files (rate-distortion-optimised quantisation, 32×32 transforms, more modes behind a speed
+   setting), lossy 4:4:4, and 10-bit input.
 
 ## License
 

@@ -13,7 +13,7 @@ authors:
   - family-names: "Braun"
     given-names: "Thomas"
     email: "tbraun96@gmail.com"
-version: "0.1.5"
+version: "0.2.0"
 date-released: "2026-11-21"
 license: "MIT OR Apache-2.0"
 repository-code: "https://github.com/tbraun96/heic-rs"

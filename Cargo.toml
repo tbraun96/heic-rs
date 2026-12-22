@@ -1,15 +1,15 @@
 [package]
 name = "heic-rs"
-version = "0.1.5"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-description = "Pure-Rust HEIC/HEIF image decoder: no C, no unsafe, no_std-friendly, wasm-ready"
+description = "Pure-Rust HEIC/HEIF image decoder and encoder: no C, no unsafe, no_std-friendly, wasm-ready"
 repository = "https://github.com/tbraun96/heic-rs"
 homepage = "https://heic-rs.avarok.net"
 documentation = "https://docs.rs/heic-rs"
 readme = "README.md"
-keywords = ["heic", "heif", "image", "decoder", "hevc"]
+keywords = ["heic", "heif", "decoder", "encoder", "hevc"]
 categories = ["multimedia::images", "encoding", "no-std", "wasm"]
 exclude = [
     "tests/fixtures/*.heic",

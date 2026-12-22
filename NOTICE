@@ -10,6 +10,14 @@ copied:
   * rust_h265    (MIT OR Apache-2.0)  https://github.com/roticv/rust_h265
   * scuffle-h265 (MIT OR Apache-2.0)  NAL and parameter set header parsing
 
+The encoder is written from the same specifications (the syntax of clause 7
+and the arithmetic coding of clause 9.3, run in the encoding direction) and
+from general, published encoder technique (SAD/SATD mode decision, dead-zone
+quantisation, rate-distortion cost). No source of any HEVC encoder was read:
+not x265 (GPL), and not the heic crate (AGPL). bench/encode/ measures heic-rs
+against other encoders, still265 (GPL) and libheif with x265 among them, as
+black boxes from a crate of its own that is never part of heic-rs.
+
 This crate does not grant any patent licence to the HEVC standard itself.
 
 The brand assets under assets/ are CertifiedCopy's (https://certified.sh), used
