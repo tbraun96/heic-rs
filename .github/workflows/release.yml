@@ -49,8 +49,9 @@ jobs:
     name: publish to crates.io
     needs: verify
     runs-on: ubuntu-latest
-    # The environment is part of the Trusted Publishing identity, and it can hold a required
-    # reviewer, so a tag publishes only once the owner approves.
+    # The environment is part of the Trusted Publishing identity: keep its name. It has no
+    # required reviewer -- a v* tag publishes on its own -- and its deployment policy admits only
+    # v* tags, so no branch can publish.
     environment: crates-io
     permissions:
       contents: read
