@@ -72,7 +72,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS on Intel: since 2026-12-17 GitHub's hosted macOS arm64 pool (macos-latest, -15,
+        # -26) has left jobs here queued until GitHub cancels them unacquired after 15 minutes,
+        # "due to capacity constraints"; macos-15-intel acquires a machine within seconds.
+        os: [ubuntu-latest, macos-15-intel, windows-latest]
         rust: [stable, "1.85"]
     steps:
       - uses: actions/checkout@v7
@@ -150,7 +153,7 @@ jobs:
     # libheif (with libde265) is a test oracle only, never a dependency: what heic-rs writes must
     # decode to the source's pixels in a decoder that shares no code with it. Homebrew's libheif
     # is current; the round-trip test writes each file it checks, and a stdlib script compares.
-    runs-on: macos-latest
+    runs-on: macos-15-intel  # see the test matrix
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

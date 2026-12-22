@@ -43,6 +43,11 @@ below is the work of an outside contributor -- thank you **JINGHAN YU** (3344567
   (#18).
 - The decoder's residual-coding context helpers take what they need rather than the whole decoder
   state, so the encoder shares them (internal; no API change).
+- Releases publish to crates.io by Trusted Publishing (OIDC, through
+  `rust-lang/crates-io-auth-action`) instead of a stored API token.
+- CI's macOS jobs, and the release's Apple-silicon example binaries, run on GitHub's Intel macOS
+  runners (the latter cross-compiled), because the hosted arm64 pool stopped acquiring this
+  repository's jobs.
 
 ## [0.1.5] - 2026-11-21
 
