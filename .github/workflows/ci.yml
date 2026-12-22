@@ -151,15 +151,18 @@ jobs:
   independent-decoder:
     name: lossless files decode exactly in libheif
     # libheif (with libde265) is a test oracle only, never a dependency: what heic-rs writes must
-    # decode to the source's pixels in a decoder that shares no code with it. Homebrew's libheif
-    # is current; the round-trip test writes each file it checks, and a stdlib script compares.
-    runs-on: macos-15-intel  # see the test matrix
+    # decode to the source's pixels in a decoder that shares no code with it. Ubuntu's packages,
+    # on a runner that always acquires (the hosted macOS pools have been leaving jobs unacquired);
+    # the round-trip test writes each file it checks, and a stdlib script compares.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install libheif
-        run: brew install libheif
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libheif-examples libheif-plugin-libde265
       - name: Encode every round-trip source
         run: |
           mkdir -p "$RUNNER_TEMP/encoded"
@@ -168,7 +171,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          heif-dec --version
+          heif-dec --version || true
+          dpkg-query -W libheif1 libde265-0 || true
           checked=0
           for f in "$RUNNER_TEMP"/encoded/*.heic; do
             stem=$(basename "$f" .heic)
