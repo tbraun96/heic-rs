@@ -28,6 +28,7 @@
 mod bits;
 mod cabac;
 mod decode;
+pub(crate) mod enc;
 mod error;
 mod filter;
 mod frame;

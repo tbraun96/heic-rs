@@ -95,3 +95,22 @@ decode, as a checksum in `src/hevc/golden_444.rs`. It needs ffmpeg with libx265.
 * These bytes come from the host's HEVC encoder. A different macOS release may
   produce different offsets, lengths and level_idc values -- regenerate
   `GROUND-TRUTH.md` alongside the fixtures if you re-run the script on a new OS.
+
+## `encode/`: sources for the encoder
+
+`encode/*.png` are the inputs of `tests/encode_roundtrip.rs`, written by
+`python3 scripts/gen-encode-pngs.py tests/fixtures/encode` (pure stdlib, every pixel
+synthesised): a 1x1 pixel, 17x13, a gradient, noise, RGBA with varying and with opaque
+alpha, grey, and 530x520, which becomes a grid of tiles. The test encodes each losslessly
+and requires the decode to equal the PNG's bytes, as read by the `png` crate.
+
+`encode/x265-lossless-444*.heic` come from another encoder, for the decoder: libheif 1.23.7's
+`heif-enc` with x265 4.4,
+
+```sh
+heif-enc -L -p chroma=444 --matrix_coefficients=0 --full_range_flag=1 -o <out>.heic <src>.png
+```
+
+from `gradient-64x48.png`, `odd-17x13.png` and `alpha-33x21.png`. They are lossless
+4:4:4 with `cu_transquant_bypass_flag` and the identity matrix, and
+`tests/lossless_conformance.rs` requires heic-rs to decode each to its source exactly.

@@ -12,3 +12,4 @@ fuzz/artifacts
 /demo/.build
 /demo/node_modules
 __pycache__/
+/bench/encode/target

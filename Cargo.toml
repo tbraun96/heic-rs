@@ -15,6 +15,7 @@ exclude = [
     "tests/fixtures/*.heic",
     "tests/fixtures/*.png",
     "tests/fixtures/fuzz/*",
+    "tests/fixtures/encode/*",
     ".github/*",
     # The fuzz targets are their own crate and no part of the library.
     "fuzz/*",
@@ -49,6 +50,8 @@ bench = []
 rayon = { version = "1.10", optional = true }
 
 [dev-dependencies]
+# Reads the PNGs the encoder round-trip tests start from. Tests and examples only.
+png = "0.18"
 criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
 
 [[bench]]
@@ -74,6 +77,10 @@ required-features = ["std"]
 
 [[example]]
 name = "throughput"
+required-features = ["std"]
+
+[[example]]
+name = "encode"
 required-features = ["std"]
 
 [package.metadata.docs.rs]

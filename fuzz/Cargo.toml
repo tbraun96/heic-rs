@@ -37,3 +37,10 @@ path = "fuzz_targets/boxes.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "encode"
+path = "fuzz_targets/encode.rs"
+test = false
+doc = false
+bench = false

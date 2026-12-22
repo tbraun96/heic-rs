@@ -37,6 +37,8 @@ pub enum Error {
     /// decoding path, which performs no I/O.
     #[cfg(feature = "std")]
     Io(std::io::ErrorKind),
+    /// The caller's input to [`encode`](crate::encode()) cannot be encoded as given.
+    InvalidInput(&'static str),
     /// A box declared a size that cannot be honoured on this machine.
     BoxTooLarge {
         /// The four-character box type.
@@ -76,6 +78,7 @@ impl fmt::Display for Error {
             ),
             #[cfg(feature = "std")]
             Error::Io(kind) => write!(f, "i/o error: {kind}"),
+            Error::InvalidInput(what) => write!(f, "invalid input: {what}"),
             Error::BoxTooLarge { boxtype, size } => write!(
                 f,
                 "box `{}` declares an implausible size of {size} bytes",
