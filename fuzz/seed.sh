@@ -9,3 +9,5 @@ for target in decode probe boxes; do
     # And every input that has ever found a bug: they reach deep, and must stay fixed.
     cp ../tests/fixtures/fuzz/* "corpus/$target/"
 done
+# The encoder's input is pixels, not files: it starts from nothing.
+mkdir -p corpus/encode

@@ -26,7 +26,7 @@ pub fn residual_coding(
         };
         ts = d.cab.decision(ctx) != 0;
     }
-    let scan_idx = scan_index(d, log2_size, c_idx, pred_mode);
+    let scan_idx = scan_index(d.cat, log2_size, c_idx, pred_mode);
     let (mut last_x, mut last_y) = last_position(d, log2_size, c_idx);
     if scan_idx == 2 {
         core::mem::swap(&mut last_x, &mut last_y);
@@ -69,7 +69,7 @@ pub fn residual_coding(
         if !coded {
             continue;
         }
-        let sig = SigCtx::new(d, log2_size, c_idx, xs, ys, sb_n, scan_idx, ts_ctx);
+        let sig = SigCtx::new(&d.csbf, log2_size, c_idx, xs, ys, sb_n, scan_idx, ts_ctx);
         // Significant scan positions of this sub-block, highest first.
         let mut pos = [0u8; 16];
         let mut num = 0usize;

@@ -7,11 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+heic-rs encodes now as well as decodes: lossless, bit-exact HEIC, and lossy HEIC, from pure Rust.
+The API only grows, so this is a minor release; MSRV is unchanged at 1.85. The decoding speed-up
+below is the work of an outside contributor -- thank you **JINGHAN YU** (334456777, #18).
+
+### Added
+
+- Encoding. `encode(&image, &EncodeOptions::lossless())` or `EncodeOptions::lossy(quality)` turns
+  8-bit RGB, RGBA, BGR, BGRA or grey pixels into a HEIC file, in pure Rust, with no `unsafe`, in
+  `no_std` too.
+  - Lossless is bit-exact: HEVC 4:4:4 (range extensions) with `cu_transquant_bypass_flag` on every
+    coding unit and the identity matrix, signalled in the bitstream and in an `nclx` `colr` box.
+    Decoding the file gives back the input bytes. CI checks this from PNG sources (decoded by the
+    `png` crate), and checks that libheif's decoder gives back the same bytes.
+  - Lossy is HEVC Main 4:2:0, BT.601 full range, quality 0 to 100.
+  - Alpha, when not every pixel is opaque, is a monochrome auxiliary image. Images larger than 512
+    on a side become a `grid` of 512×512 tiles; each picture is coded as independent slices of 128
+    rows; tiles and slices are encoded in parallel under the `parallel` feature, and the output does
+    not depend on the thread count.
+- `Error::InvalidInput`, for an image the encoder cannot take as given (`Error` is
+  `#[non_exhaustive]`, so this is additive).
+- The decoder is tested against lossless 4:4:4 files from an independent encoder (x265 through
+  libheif), which it decodes exactly.
+- A fuzz target, `encode`, for the round-trip property; CI runs it beside the others.
+- `bench/encode/`: the encoder against every working pure-Rust HEIC/HEVC encoder, and against
+  libheif with x265 for context.
+
 ### Changed
 
 - HEVC decoding takes about a fifth less time, with the same samples and the same MSRV, and still no
   `unsafe`: CABAC decisions, the inverse transform, the luma deblocking filter and the reference
-  samples of intra prediction do less work per sample or leave the compiler more of it to vectorise.
+  samples of intra prediction do less work per sample or leave the compiler more of it to vectorise
+  (#18).
+- The decoder's residual-coding context helpers take what they need rather than the whole decoder
+  state, so the encoder shares them (internal; no API change).
+- Releases publish to crates.io by Trusted Publishing (OIDC, through
+  `rust-lang/crates-io-auth-action`) instead of a stored API token, as soon as a `v*` tag is
+  pushed.
+- CI's macOS jobs, and the release's Apple-silicon example binaries, run on GitHub's Intel macOS
+  runners (the latter cross-compiled), because the hosted arm64 pool stopped acquiring this
+  repository's jobs.
 
 ## [0.1.5] - 2026-11-21
 

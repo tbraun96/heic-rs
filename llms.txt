@@ -1,11 +1,11 @@
 # heic-rs
 
-heic-rs is a pure-Rust decoder for HEIC/HEIF images. It has no C dependencies, forbids unsafe code,
+heic-rs is a pure-Rust decoder and encoder for HEIC/HEIF images. It has no C dependencies, forbids unsafe code,
 and its core is no_std plus alloc, so it builds for wasm32-unknown-unknown.
 
 Crate name: heic-rs
 Library name: heic_rs
-Version: 0.1.5, published: https://crates.io/crates/heic-rs
+Version: 0.2.0, published: https://crates.io/crates/heic-rs
 Website: https://heic-rs.avarok.net (decodes a HEIC live in your browser, and races heic-rs against libheif-js)
 Edition: 2024. Minimum supported Rust version: 1.85.
 License: MIT OR Apache-2.0
@@ -18,12 +18,12 @@ Author: Thomas Braun (tbraun96@gmail.com)
 Install:
 
     [dependencies]
-    heic-rs = "0.1"
+    heic-rs = "0.2"
 
 For no_std or wasm builds, disable default features:
 
     [dependencies]
-    heic-rs = { version = "0.1", default-features = false }
+    heic-rs = { version = "0.2", default-features = false }
 
 ## Current status, stated plainly
 
@@ -123,9 +123,10 @@ stored as 8 columns by 6 rows.
 ## Not supported
 
 Reported as Error::Unsupported: AVIF, which the error message names explicitly; image sequences and
-animation; iovl overlay derivation; encoding of any kind, since this is a decoder only; inter
-prediction, P and B slices and multi-picture sequences, since this decodes still pictures; and
-dependent slice segments and the multilayer, 3D, screen-content and range extensions.
+animation; iovl overlay derivation; inter prediction, P and B slices and multi-picture sequences, since this
+decodes still pictures; dependent slice segments; the multilayer, 3D and screen-content extensions;
+and the range-extension tools RDPCM, extended precision and CABAC bypass alignment. The range
+extensions' 4:4:4, monochrome and lossless (cu_transquant_bypass) coding are supported.
 
 ## Security posture
 
@@ -189,5 +190,9 @@ Does heic-rs decode iPhone photographs? Yes. Above 512 px on a side, HEIC photog
 a grid of 512x512 tiles; 4032x3024 arrives as 8 columns by 6 rows. heic-rs composes grids, and
 decoding the tiles concurrently is where its speed advantage comes from.
 
-Does heic-rs decode AVIF, or encode HEIC? Neither. AVIF is reported as Error::Unsupported by name.
-Encoding is not on the roadmap.
+Does heic-rs decode AVIF? No. AVIF is reported as Error::Unsupported by name.
+
+Does heic-rs encode HEIC? Yes, since 0.2.0: heic_rs::encode(&image, &EncodeOptions::lossless()) or
+EncodeOptions::lossy(quality). Lossless mode is bit-exact (HEVC 4:4:4 with cu_transquant_bypass and
+the identity matrix): decoding the file gives back the input bytes, which CI checks against PNG
+sources, and libheif's decoder reproduces them too. Lossy mode is HEVC Main 4:2:0.

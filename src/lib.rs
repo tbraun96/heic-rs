@@ -1,4 +1,4 @@
-//! A pure-Rust decoder for HEIC and HEIF still images.
+//! A pure-Rust decoder and encoder for HEIC and HEIF still images.
 //!
 //! No C, no `unsafe`, one optional dependency, and a `no_std` core that
 //! builds for `wasm32-unknown-unknown` with no dependencies at all.
@@ -9,7 +9,8 @@
 //! properties, `grid` derivation and tile compositing, transforms, EXIF and
 //! ICC extraction, YCbCr to RGB conversion, and the HEVC still-picture intra
 //! decoder in [`hevc`]. [`decode()`] turns a HEIC file into pixels with no C
-//! and no `unsafe` anywhere in the chain.
+//! and no `unsafe` anywhere in the chain; [`encode()`] turns pixels into a HEIC
+//! file, losslessly (decoding gives back the same bytes) or lossy.
 //!
 //! # The rule this crate is built on
 //!
@@ -68,6 +69,7 @@ pub mod boxes;
 pub mod color;
 pub mod context;
 pub mod decode;
+pub mod encode;
 pub mod error;
 pub mod ftyp;
 pub mod grid;
@@ -87,6 +89,7 @@ pub mod upsample;
 pub mod io;
 
 pub use crate::decode::{decode, decode_image};
+pub use crate::encode::{EncodeOptions, Quality, encode};
 pub use crate::error::{Error, Result};
 pub use crate::ftyp::Brand;
 pub use crate::grid::Grid;
