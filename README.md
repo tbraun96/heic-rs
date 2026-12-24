@@ -82,7 +82,7 @@ is one line; the call is `heic_rs::decode` with a `DecodeOptions` that names the
 ```diff
   [dependencies]
 - heic = "0.1"
-+ heic-rs = "0.1"
++ heic-rs = "0.2"
 ```
 
 ```rust

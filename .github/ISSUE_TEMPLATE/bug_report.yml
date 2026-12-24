@@ -66,7 +66,7 @@ body:
     attributes:
       label: heic-rs version
       description: The crate version, or the commit hash if you are building from git.
-      placeholder: "0.1.0 (or commit abc1234)"
+      placeholder: "0.2.0 (or commit abc1234)"
     validations:
       required: true
 
