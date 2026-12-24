@@ -172,7 +172,7 @@ dependencies and the font devDependencies) and runs its tests, then hands the bu
 ```yaml
 - run: npm ci --prefix site --no-audit --no-fund --ignore-scripts
 - run: npm test --prefix site
-- uses: Avarok-Cybersecurity/geoharness@86bf84fa5902d2837409bfbc1f659d4bfdbc5303
+- uses: Avarok-Cybersecurity/geoharness@85ccc0f1ab0dc9bb8737c09ab8b7056756bb1ee6
   with:
     site-path: .
     adapter: command
