@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Exp-Golomb `_minusK` fields at the top of the `ue(v)` range are refused instead of overflowing
+  (a panic with overflow checks on, found by the `probe` fuzz job), and a bit depth is range-checked
+  before it is narrowed to `u8`, so a coded 264 no longer passes as 8.
+
 ## [0.2.0] - 2026-12-22
 
 heic-rs encodes now as well as decodes: lossless, bit-exact HEIC, and lossy HEIC, from pure Rust.

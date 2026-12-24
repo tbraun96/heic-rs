@@ -49,12 +49,14 @@ pub fn parse(data: &[u8]) -> Result<Sps> {
             return Err(too_large);
         }
     }
-    let bit_depth_y = (r.ue()? + 8) as u8;
-    let bit_depth_c = (r.ue()? + 8) as u8;
+    let bit_depth_y = r.ue_plus(8)?;
+    let bit_depth_c = r.ue_plus(8)?;
     if !(8..=16).contains(&bit_depth_y) || !(8..=16).contains(&bit_depth_c) {
         return Err(Error::InvalidData("bit depth out of range"));
     }
-    let log2_max_poc_lsb = r.ue()? + 4;
+    // In 8..=16 now, so the narrowing is exact; narrowing before the check let 264 pass as 8.
+    let (bit_depth_y, bit_depth_c) = (bit_depth_y as u8, bit_depth_c as u8);
+    let log2_max_poc_lsb = r.ue_plus(4)?;
     if log2_max_poc_lsb > 16 {
         return Err(Error::InvalidData("log2_max_pic_order_cnt_lsb too large"));
     }
@@ -69,9 +71,9 @@ pub fn parse(data: &[u8]) -> Result<Sps> {
         r.ue()?;
         r.ue()?;
     }
-    let log2_min_cb = r.ue()? as usize + 3;
+    let log2_min_cb = r.ue_plus(3)? as usize;
     let log2_ctb = log2_min_cb + r.ue()? as usize;
-    let log2_min_tb = r.ue()? as usize + 2;
+    let log2_min_tb = r.ue_plus(2)? as usize;
     let log2_max_tb = log2_min_tb + r.ue()? as usize;
     if log2_ctb > 6 || log2_min_cb < 3 || log2_max_tb > 5 || log2_min_tb >= log2_min_cb {
         return Err(Error::InvalidData("implausible block size configuration"));
@@ -93,7 +95,7 @@ pub fn parse(data: &[u8]) -> Result<Sps> {
     if pcm_enabled {
         pbd_y = r.u(4)? as u8 + 1;
         pbd_c = r.u(4)? as u8 + 1;
-        l2minp = r.ue()? as usize + 3;
+        l2minp = r.ue_plus(3)? as usize;
         l2maxp = l2minp + r.ue()? as usize;
         pcm_lf = r.u1()? != 0;
         // PCM samples are no deeper than the picture's (reported by s17sh70x2jfl031ag against

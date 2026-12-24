@@ -21,7 +21,7 @@ pub fn parse(r: &mut BitReader<'_>, idx: u32, num_sets: u32, ndp: &mut NumDeltaP
     let num_delta = if inter_pred {
         let mut delta_idx = 1u32;
         if idx == num_sets {
-            delta_idx = r.ue()? + 1;
+            delta_idx = r.ue_plus(1)?;
         }
         if delta_idx > idx {
             return Err(Error::InvalidData("delta_idx_minus1 out of range"));

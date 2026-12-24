@@ -51,3 +51,12 @@ fn a_slice_qp_out_of_range_is_refused() {
     assert!(!panics(file));
     assert!(heic_rs::decode(file, &heic_rs::DecodeOptions::default()).is_err());
 }
+
+/// An SPS whose `bit_depth_luma_minus8` is the largest `ue(v)` value: adding 8 overflowed `u32`
+/// (`ps/sps_parse.rs`). Found by CI's two-minute `probe` fuzz run in December 2026.
+#[test]
+fn an_exp_golomb_value_at_the_top_of_its_range_is_refused() {
+    let file = include_bytes!("fixtures/fuzz/probe-sps-bit-depth-overflow.bin");
+    assert!(std::panic::catch_unwind(|| heic_rs::probe(file)).is_ok());
+    assert!(!panics(file));
+}
