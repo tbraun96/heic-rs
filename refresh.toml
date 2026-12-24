@@ -18,10 +18,10 @@ license = "AGPL-3.0"
 programmingLanguage = ["Rust", "WebAssembly"]
 applicationSubCategory = "Rust library"
 
-# Orange, the sun in assets/mark.svg (#B93D0B) and assets/mark-ondark.svg (#FB923C).
+# Green, the sun in assets/mark.svg (#1F7A2C) and assets/mark-ondark.svg (#5FDC6B).
 [accent]
-light = "#b93d0b"
-dark = "#fb923c"
+light = "#1f7a2c"
+dark = "#5fdc6b"
 
 [hero]
 headline = "The pure-Rust HEIC decoder, {stat1} faster than libheif in your browser."

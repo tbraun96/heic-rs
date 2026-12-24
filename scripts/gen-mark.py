@@ -11,7 +11,7 @@ only the ink and the accent change.
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VARIANTS = {"mark.svg": ("#1F1A2E", "#B93D0B"), "mark-ondark.svg": ("#F4F2F9", "#FB923C")}
+VARIANTS = {"mark.svg": ("#1F1A2E", "#1F7A2C"), "mark-ondark.svg": ("#F4F2F9", "#5FDC6B")}
 MOUNTAIN = "M0 64 L0 56 L21 35 L31 45 L44 30 L64 54 L64 64 Z"
 
 

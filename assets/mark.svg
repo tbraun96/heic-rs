@@ -7,5 +7,5 @@
     </mask>
   </defs>
   <g fill="#1F1A2E" mask="url(#cut)"><rect x="4" y="4" width="27" height="27" rx="5"/><rect x="33" y="4" width="27" height="27" rx="5"/><rect x="4" y="33" width="27" height="27" rx="5"/><rect x="33" y="33" width="27" height="27" rx="5"/></g>
-  <circle cx="46.5" cy="17.5" r="6.5" fill="#B93D0B"/>
+  <circle cx="46.5" cy="17.5" r="6.5" fill="#1F7A2C"/>
 </svg>
