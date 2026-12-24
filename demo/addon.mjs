@@ -1,5 +1,5 @@
-// The site's add-on (refresh.toml `addon`): site/build.mjs imports this module and adds the live
-// hero and the speed demo it returns (site/README.md, "Add-ons"). This file does the reading;
+// The site's add-on (refresh.toml `addon`): GeoHarness's project generator imports this module and adds the live
+// hero and the speed demo it returns (GeoHarness docs/project-sites.md, "Add-ons"). This file does the reading;
 // demo/lib/addon.mjs decides. Needs demo/.build/ from demo/prepare.sh.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

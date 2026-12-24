@@ -1,5 +1,5 @@
 // End-to-end check of the built site's live hero and speed demo in Chromium, served with the
-// site's own headers (CSP, Trusted Types). Run after node site/build.mjs: node demo/e2e.mjs
+// site's own headers (CSP, Trusted Types). Run after GeoHarness has built the site into site-dist: node demo/e2e.mjs
 // Usage: node demo/e2e.mjs bundled|chrome   (Playwright's own Chromium, or the installed Google
 // Chrome: GitHub's ubuntu-latest is newer than Playwright 1.59 ships browsers for, and carries Chrome).
 // Fails on: any demo download before the click, the hero loading before the load event, a CSP
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { serve } from './lib/serve.mjs';
 
-const dist = join(import.meta.dirname, '../site/dist');
+const dist = join(import.meta.dirname, '../site-dist');
 const axe = readFileSync(join(import.meta.dirname, 'node_modules/axe-core/axe.min.js'), 'utf8');
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };

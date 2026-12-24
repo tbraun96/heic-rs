@@ -5,8 +5,7 @@ fuzz/target
 fuzz/corpus
 fuzz/artifacts
 /tests/fixtures/tmp
-/site/dist
-/site/node_modules
+/site-dist
 /wasm/target
 /wasm/pkg
 /demo/.build

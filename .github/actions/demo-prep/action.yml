@@ -3,7 +3,7 @@ description: >-
   Installs what demo/prepare.sh needs (Rust with the wasm32 target, wasm-bindgen-cli 0.2.129,
   binaryen's wasm-opt, libavif's avifenc), builds heic-rs for the browser, fetches the competitor's
   published file (integrity-checked) and renders the hero poster into demo/.build/. Both site jobs
-  run it before GeoHarness builds the site with site/build.mjs, which adds the demo through demo/addon.mjs.
+  run it before GeoHarness builds the site (adapter project), which adds the demo through demo/addon.mjs.
 runs:
   using: composite
   steps:
