@@ -1,7 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 30 184 218" width="184" height="218" role="img" aria-label="CertifiedCopy mark">
-  <title>CertifiedCopy</title>
-  <g fill="none" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M120 66A84 84 0 1 0 174 214" stroke="#17141F"/>
-    <path d="M120 66H192M170 44L192 66L170 88" stroke="#12B981"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="heic-rs mark">
+  <title>heic-rs</title>
+  <defs>
+    <mask id="cut">
+      <rect width="64" height="64" fill="#fff"/>
+      <path d="M0 64 L0 56 L21 35 L31 45 L44 30 L64 54 L64 64 Z" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="#1F1A2E" mask="url(#cut)"><rect x="4" y="4" width="27" height="27" rx="5"/><rect x="33" y="4" width="27" height="27" rx="5"/><rect x="4" y="33" width="27" height="27" rx="5"/><rect x="33" y="33" width="27" height="27" rx="5"/></g>
+  <circle cx="46.5" cy="17.5" r="6.5" fill="#1F7A2C"/>
 </svg>

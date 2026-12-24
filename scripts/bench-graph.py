@@ -19,12 +19,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "benches" / "results.json"
 OUT = ROOT / "assets"
 
-# CertifiedCopy brand tokens (assets/brand/tokens/brand.css in the certified.sh tree).
+# Neutral inks, with heic-rs's accent (refresh.toml [accent], assets/mark.svg) as "ours".
 THEMES = {
     "light": dict(bg="#FFFFFF", edge="#E9E6F0", ink="#17141F", muted="#6E6880",
-                  ours="#12B981", theirs="#CFCAD9", track="#F5F3F9", gold="#EFB338"),
+                  ours="#1F7A2C", theirs="#CFCAD9", track="#F5F3F9", gold="#EFB338"),
     "dark": dict(bg="#0F0D14", edge="#272231", ink="#F4F2F9", muted="#9A94AE",
-                 ours="#22C993", theirs="#3B3549", track="#17141F", gold="#EFB338"),
+                 ours="#5FDC6B", theirs="#3B3549", track="#17141F", gold="#EFB338"),
 }
 FONT = "ui-monospace, SFMono-Regular, 'IBM Plex Mono', Menlo, monospace"
 SANS = "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif"

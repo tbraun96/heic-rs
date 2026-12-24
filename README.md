@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/mark-ondark.svg">
-  <img src="assets/mark.svg" alt="CertifiedCopy" height="72">
+  <img src="assets/mark.svg" alt="heic-rs" height="72">
 </picture>
 
 # heic-rs
@@ -15,14 +15,14 @@ and **4.28× faster** than the `heic` crate on a 2048×1536 image of twelve tile
 Encodes lossless HEIC **22.7× faster** than the fastest other pure-Rust encoder (heifer 1.9.0, Lossless, Fast) on the Kodak suite.
 <!-- encode-headline:end -->
 
-[![crates.io](https://img.shields.io/crates/v/heic-rs.svg?style=flat-square&color=12B981)](https://crates.io/crates/heic-rs)
+[![crates.io](https://img.shields.io/crates/v/heic-rs.svg?style=flat-square&color=1F7A2C)](https://crates.io/crates/heic-rs)
 [![docs.rs](https://img.shields.io/docsrs/heic-rs?style=flat-square)](https://docs.rs/heic-rs)
 [![CI](https://img.shields.io/github/actions/workflow/status/tbraun96/heic-rs/ci.yml?style=flat-square&label=CI)](https://github.com/tbraun96/heic-rs/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg?style=flat-square)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.85-6E6880.svg?style=flat-square)](#compatibility)
-[![reference suite](https://img.shields.io/badge/Apple%20decoder%20reference-suite%20passing-12B981.svg?style=flat-square)](docs/COMPAT.md#the-reference-decode-suite)
-[![speed](https://img.shields.io/badge/decode-4.28%C3%97%20faster%20than%20heic%200.1.6-12B981.svg?style=flat-square)](#benchmarks)
-[![unsafe](https://img.shields.io/badge/unsafe-forbidden-12B981.svg?style=flat-square)](docs/DESIGN.md#why-pure-rust)
+[![reference suite](https://img.shields.io/badge/Apple%20decoder%20reference-suite%20passing-1F7A2C.svg?style=flat-square)](docs/COMPAT.md#the-reference-decode-suite)
+[![speed](https://img.shields.io/badge/decode-4.28%C3%97%20faster%20than%20heic%200.1.6-1F7A2C.svg?style=flat-square)](#benchmarks)
+[![unsafe](https://img.shields.io/badge/unsafe-forbidden-1F7A2C.svg?style=flat-square)](docs/DESIGN.md#why-pure-rust)
 [![no_std](https://img.shields.io/badge/no__std-%2B%20alloc-6E6880.svg?style=flat-square)](docs/DESIGN.md#no_std-and-wasm)
 
 [Quick start](#quick-start) · [Migrating from heic](#migrating-from-heic) · [Benchmarks](#benchmarks) ·
@@ -247,4 +247,4 @@ additional terms or conditions.
 ---
 Enjoy superior, free, open-source, non-GPL licensed software? Consider following Thomas Braun
 ([GitHub](https://github.com/tbraun96) ◆ [thomaspbraun.com](https://thomaspbraun.com) ◆ [LinkedIn](https://linkedin.com/in/tpbraun) ◆ [Medium Blog](https://blog.thomaspbraun.com/)).
-Here's a list of more software: [vortex](https://vortex.avarok.net) (worker pool) ◆ [perennial](https://perennial.avarok.net) (persistent collections) ◆ [glance](https://glance.avarok.net) (accessibility checker) ◆ [heapdex](https://heapdex.avarok.net) (indexed priority queue) ◆ [swath](https://swath.avarok.net) (image processing) ◆ [zstd-rs](https://github.com/Avarok-Cybersecurity/zstd-rs) (Zstandard codec) ◆ [rsadb](https://github.com/tbraun96/rsadb) (Android Debug Bridge client) ◆ [tinto](https://tinto.avarok.net) (terminal colours) ◆ [leafmark](https://leafmark.avarok.net) (PDF to Markdown) ◆ [scribal](https://scribal.avarok.net) (HTML to Markdown)
+Here's a list of more software: [vortex](https://vortex.avarok.net) (worker pool) ◆ [perennial](https://perennial.avarok.net) (persistent collections) ◆ [glance](https://glance.avarok.net) (accessibility checker) ◆ [heapdex](https://heapdex.avarok.net) (indexed priority queue) ◆ [swath](https://swath.avarok.net) (image processing) ◆ [zstd-rs](https://zstd-rs.avarok.net) (Zstandard codec) ◆ [rsadb](https://github.com/tbraun96/rsadb) (Android Debug Bridge client) ◆ [tinto](https://tinto.avarok.net) (terminal colours) ◆ [leafmark](https://leafmark.avarok.net) (PDF to Markdown) ◆ [scribal](https://scribal.avarok.net) (HTML to Markdown)

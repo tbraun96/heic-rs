@@ -1,0 +1,10 @@
+{
+  "$schema": "https://github.com/Avarok-Cybersecurity/avarok-map/schema/project-manifest.schema.json",
+  "name": "heic-rs",
+  "headline": "The pure-Rust HEIC / HEIF image decoder and encoder.",
+  "category": "copyleft",
+  "status": "launched",
+  "logo": "assets/mark-ondark.svg",
+  "site": "https://heic-rs.avarok.net",
+  "packages": [{ "registry": "crates.io", "name": "heic-rs" }]
+}

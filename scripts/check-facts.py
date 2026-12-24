@@ -59,7 +59,6 @@ def native_claims(d):
             f'{tiles[4]}x from four', f'tiles, {tiles[12]}x from twelve',
             *[f'{r["file"]:<20}{r["pixels"]:<12}{ms(r["ours_ms"]):<11}{ms(r["theirs_ms"])}' for r in d["decode"]],
         ],
-        "assets/og-image.html": [f'{ratio(photo)}× faster', f'most of the {ratio(photo)}x'],
         "assets/og-image.svg": [f'{ratio(photo)}× faster than the heic crate', f'>{ratio(photo)}× faster</text>'],
         "docs/announcing-0.1.5.md": [f'{bare(photo["ours_ms"])} ms', f'{bare(photo["theirs_ms"])} ms', f'{ratio(photo)}× faster'],
     }
