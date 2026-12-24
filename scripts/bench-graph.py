@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Draw the README's performance charts from benches/results.json.
 
-Every number the README shows lives in that one file. This script renders it as SVG -- once for a
-light ground and once for a dark one, because GitHub serves whichever the reader's theme asks for --
-and, with --check-readme, asserts that the tables in README.md still say what the JSON says. A chart
-that disagrees with the table beside it is worse than no chart, so the check is the point.
+Every native number the README and docs/BENCHMARKS.md show lives in that one file. This script renders
+it as SVG -- once for a light ground and once for a dark one, because GitHub serves whichever the
+reader's theme asks for -- and, with --check-tables, asserts that the tables in docs/BENCHMARKS.md
+still say what the JSON says. A chart that disagrees with its table is worse than no chart, so the
+check is the point.
 
-    python3 scripts/bench-graph.py --write --check-readme
+    python3 scripts/bench-graph.py --write --check-tables
 """
 
 import argparse
@@ -116,8 +117,11 @@ def build(d, t):
     }
 
 
-def check_readme(d, text):
-    """Every number in the JSON must appear in the README's tables, and vice versa."""
+TABLES = ROOT / "docs" / "BENCHMARKS.md"
+
+
+def check_tables(d, text):
+    """Every number in the JSON must appear in the benchmark tables."""
     bad = []
     for r in d["decode"]:
         row = next((ln for ln in text.splitlines()
@@ -127,17 +131,17 @@ def check_readme(d, text):
             continue
         for want in (ms(r["ours_ms"]).replace(" ms", ""), ms(r["theirs_ms"]).replace(" ms", "")):
             if want not in row:
-                bad.append(f'{r["file"]}: README row does not say {want}')
+                bad.append(f'{r["file"]}: table row does not say {want}')
     for r in d["parallel"]:
         if f'{r["serial_ms"]:.2f} ms' not in text and f'{r["serial_ms"]:.3f} ms' not in text:
-            bad.append(f'{r["file"]}: serial {r["serial_ms"]} ms missing from README')
+            bad.append(f'{r["file"]}: serial {r["serial_ms"]} ms missing from the tables')
     return bad
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true", help="write assets/*.svg")
-    ap.add_argument("--check-readme", action="store_true")
+    ap.add_argument("--check-tables", action="store_true")
     a = ap.parse_args()
     d = json.loads(DATA.read_text())
     n = 0
@@ -148,13 +152,13 @@ def main():
                 p.write_text(svg)
                 n += 1
             print(("wrote " if a.write else "would write ") + str(p.relative_to(ROOT)))
-    if a.check_readme:
-        bad = check_readme(d, (ROOT / "README.md").read_text())
+    if a.check_tables:
+        bad = check_tables(d, TABLES.read_text())
         for b in bad:
             print("MISMATCH: " + b, file=sys.stderr)
         if bad:
             sys.exit(1)
-        print("README tables agree with benches/results.json")
+        print("docs/BENCHMARKS.md tables agree with benches/results.json")
     return n
 
 

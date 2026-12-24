@@ -47,17 +47,20 @@ def native_claims(d):
     tiles = {r["tiles"]: speedup(r) for r in d["parallel"]}
     return {
         "README.md": [
-            f'**{ratio(photo)}× faster**', f'alt="{decode_alt}"', f'alt="{parallel_alt}"', d["method"],
-            f'four tiles give {tiles[4]}x, twelve give {tiles[12]}x',
+            f'**{ratio(photo)}× faster**', f'alt="{decode_alt}"', f'alt="{parallel_alt}"',
+            f'decode-{ratio(photo)}%C3%97%20faster%20than%20heic%20',
+            f'| {bare(photo["ours_ms"])} ms | `heic` 0.1.6: {bare(photo["theirs_ms"])} ms | {ratio(photo)}× faster |',
             f'in **{bare(photo["ours_ms"])} ms**', f'against {bare(photo["theirs_ms"])} ms for the AGPL crate, {ratio(photo)}x',
             f'it is {bare(flat["ours_ms"])} against {bare(flat["theirs_ms"])} ms, {ratio(flat)}x',
         ],
+        "docs/BENCHMARKS.md": [d["method"], f'four tiles give {tiles[4]}x, twelve give {tiles[12]}x'],
         "llms.txt": [
             f'RGB8 in {bare(photo["ours_ms"])} ms', f'against {bare(photo["theirs_ms"])} ms for the AGPL heic crate -- {ratio(photo)}x',
             f'{tiles[4]}x from four', f'tiles, {tiles[12]}x from twelve',
             *[f'{r["file"]:<20}{r["pixels"]:<12}{ms(r["ours_ms"]):<11}{ms(r["theirs_ms"])}' for r in d["decode"]],
         ],
         "assets/og-image.html": [f'{ratio(photo)}× faster', f'most of the {ratio(photo)}x'],
+        "assets/og-image.svg": [f'{ratio(photo)}× faster than the heic crate', f'>{ratio(photo)}× faster</text>'],
         "docs/announcing-0.1.5.md": [f'{bare(photo["ours_ms"])} ms', f'{bare(photo["theirs_ms"])} ms', f'{ratio(photo)}× faster'],
     }
 
@@ -77,7 +80,9 @@ def browser_claims(rows, table):
     article = [f'{p_ours["warmMs"]} ms against {p_theirs["warmMs"]} ms', f'{p_ours["coldMs"]} ms against {p_theirs["coldMs"]} ms',
                f'{c_ours["warmMs"]} against {c_theirs["warmMs"]} ms', f'{kb(p_ours)} gzipped against {kb(p_theirs)}',
                f'within {p_theirs["psnrDb"]} dB PSNR', f'{p_theirs["package"]}) {p_theirs["version"]}']
-    return {"README.md": [table], "bench/browser/README.md": [table, *verdict], "docs/announcing-0.1.5.md": article}
+    readme = f'| {p_ours["warmMs"]} ms | libheif-js {p_theirs["version"]}: {p_theirs["warmMs"]} ms |'
+    return {"README.md": [readme], "docs/BENCHMARKS.md": [table], "bench/browser/README.md": [table, *verdict],
+            "docs/announcing-0.1.5.md": article}
 
 
 def version_claims(version, competitor):

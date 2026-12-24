@@ -21,7 +21,8 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 TARGETS = {
-    ROOT / "README.md": ("encode-headline", "encode-summary"),
+    ROOT / "README.md": ("encode-headline",),
+    ROOT / "docs" / "BENCHMARKS.md": ("encode-summary",),
     HERE / "README.md": ("encode-lossless", "encode-lossy", "encode-machine"),
 }
 

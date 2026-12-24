@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="heic-rs: the pure-Rust HEIC / HEIF decoder, 4.28× faster than the heic crate on a 12-tile HEIC">
+  <!-- The vector twin of assets/og-image.png (rendered from assets/og-image.html): same layout,
+       CertifiedCopy's ink #0F0D14 and arrow #22C993. The twelve squares are photo-2048.heic's twelve
+       tiles. scripts/check-facts.py holds the speed-up here to benches/results.json. -->
+  <title>heic-rs: the pure-Rust HEIC / HEIF decoder, 4.28× faster than the heic crate on a 12-tile HEIC</title>
+  <defs>
+    <radialGradient id="glow" cx="0.22" cy="0.12" r="0.6">
+      <stop offset="0" stop-color="#22C993" stop-opacity="0.17"/>
+      <stop offset="1" stop-color="#22C993" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="on" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22C993"/>
+      <stop offset="1" stop-color="#12B981"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="#0F0D14"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <svg x="64" y="62" width="27" height="32" viewBox="22 30 184 218">
+    <g fill="none" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M120 66A84 84 0 1 0 174 214" stroke="#F4F2F9"/>
+      <path d="M120 66H192M170 44L192 66L170 88" stroke="#22C993"/>
+    </g>
+  </svg>
+
+  <g font-family="'IBM Plex Sans', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="104" y="85" font-size="19" fill="#9A94AE">a <tspan fill="#F4F2F9" font-weight="600">CertifiedCopy</tspan> crate  ·  Avarok</text>
+    <text x="64" y="228" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="104" font-weight="500" letter-spacing="-3.6" fill="#F4F2F9">heic<tspan fill="#22C993">-rs</tspan></text>
+    <text font-size="28" fill="#C9C4D6">
+      <tspan x="64" y="290">The pure-Rust HEIC / HEIF decoder. No C toolchain,</tspan>
+      <tspan x="64" y="330">no <tspan fill="#F4F2F9" font-weight="600">unsafe</tspan>, wasm-ready — and <tspan fill="#F4F2F9" font-weight="600">4.28× faster</tspan> than the</tspan>
+      <tspan x="64" y="370"><tspan font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace">heic</tspan> crate on a 12-tile HEIC.</tspan>
+    </text>
+
+    <g font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="15.5">
+      <rect x="64" y="484" width="144" height="38" rx="19" fill="#22C993" fill-opacity="0.09" stroke="#22C993" stroke-opacity="0.45"/>
+      <text x="136" y="508" text-anchor="middle" fill="#22C993">4.28× faster</text>
+      <rect x="219" y="484" width="246" height="38" rx="19" fill="#17141F" stroke="#2B2638"/>
+      <text x="342" y="508" text-anchor="middle" fill="#C9C4D6">#![forbid(unsafe_code)]</text>
+      <rect x="476" y="484" width="162" height="38" rx="19" fill="#17141F" stroke="#2B2638"/>
+      <text x="557" y="508" text-anchor="middle" fill="#C9C4D6">no_std + alloc</text>
+      <rect x="649" y="484" width="190" height="38" rx="19" fill="#17141F" stroke="#2B2638"/>
+      <text x="744" y="508" text-anchor="middle" fill="#C9C4D6">MIT OR Apache-2.0</text>
+    </g>
+
+    <text x="64" y="567" font-family="'IBM Plex Mono', ui-monospace, Menlo, monospace" font-size="18" fill="#7A7490"><tspan fill="#22C993">certified.sh</tspan>  ·  crates.io/crates/heic-rs</text>
+  </g>
+
+  <g stroke="#272231">
+    <rect x="870" y="138" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="963" y="138" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="1056" y="138" width="80" height="80" rx="11" fill="#1B1826"/>
+    <rect x="870" y="231" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="963" y="231" width="80" height="80" rx="11" fill="#1B1826"/>
+    <rect x="1056" y="231" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="870" y="324" width="80" height="80" rx="11" fill="#1B1826"/>
+    <rect x="963" y="324" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="1056" y="324" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="870" y="417" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="963" y="417" width="80" height="80" rx="11" fill="url(#on)" stroke="none"/>
+    <rect x="1056" y="417" width="80" height="80" rx="11" fill="#1B1826"/>
+  </g>
+</svg>
