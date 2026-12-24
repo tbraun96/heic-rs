@@ -122,3 +122,20 @@ fn byte_alignment_moves_to_the_next_boundary() {
     assert_eq!(r.byte_pos(), 1);
     assert_eq!(r.u(8).expect("u(8)"), 0xcd);
 }
+
+#[test]
+fn ue_plus_refuses_a_sum_past_u32() {
+    let top = u32::MAX - 1; // the largest value a 31-zero ue(v) prefix carries
+    let mut w = BitWriter::default();
+    w.ue(top);
+    w.ue(top);
+    w.ue(5);
+    w.rbsp_trailing();
+    let mut r = BitReader::new(&w.bytes);
+    assert_eq!(r.ue_plus(1).expect("fits"), u32::MAX);
+    assert_eq!(
+        r.ue_plus(2),
+        Err(Error::InvalidData("ue(v) value out of range"))
+    );
+    assert_eq!(r.ue_plus(8).expect("small"), 13);
+}
