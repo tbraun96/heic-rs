@@ -1,4 +1,4 @@
-// The site add-on's result (site/lib/addon.mjs's contract): the live hero and the speed demo's
+// The site add-on's result (the contract of GeoHarness's generator/lib/addon.mjs): the live hero and the speed demo's
 // markup, CSS, boot script, the files they serve under /demo/, and the CSP they need. Pure:
 // demo/addon.mjs reads demo/.build/, competitor.json and the probes, then calls demoAddon.
 import { imageLabel } from './probe.mjs';

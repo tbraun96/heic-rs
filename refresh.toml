@@ -1,5 +1,5 @@
-# site/build.mjs reads this file; GeoHarness never does. Every value the site template cannot derive
-# from Cargo.toml, geoharness.toml or a committed data file. See site/README.md.
+# GeoHarness reads this file for its project generator (adapter project). Every value the site template cannot derive
+# from Cargo.toml, geoharness.toml or a committed data file. See GeoHarness docs/project-sites.md.
 
 contact = "contact@avarok.net"
 docsDirs = ["docs"]
@@ -8,20 +8,9 @@ homeCards = ["Correctness", "What this does not prove"]
 # The live hero and the in-browser speed demo (demo/addon.mjs); needs demo/prepare.sh first.
 addon = "demo/addon.mjs"
 
-# The pure-Rust decoder heic-rs is compared with (README "How it compares").
-[replaces]
-name = "heic"
-version = "0.1.6"
-license = "AGPL-3.0"
-
 [software]
 programmingLanguage = ["Rust", "WebAssembly"]
 applicationSubCategory = "Rust library"
-
-# Green, the sun in assets/mark.svg (#1F7A2C) and assets/mark-ondark.svg (#5FDC6B).
-[accent]
-light = "#1f7a2c"
-dark = "#5fdc6b"
 
 [hero]
 headline = "The pure-Rust HEIC decoder, {stat1} faster than libheif in your browser."

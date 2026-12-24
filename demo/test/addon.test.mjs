@@ -1,24 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateAddon } from '../../site/lib/addon.mjs';
-import { headersFile } from '../../site/lib/headers.mjs';
 import { demoAddon, demoFiles } from '../lib/addon.mjs';
 
 const competitor = JSON.parse(readFileSync(new URL('../competitor.json', import.meta.url), 'utf8'));
 const probes = { 'photo-2048': { width: 2048, height: 1536, tiles: 12 }, 'checker-1024': { width: 1024, height: 1024, tiles: 4 } };
 const result = demoAddon({ competitor, heicRsVersion: '9.9.9', probes });
 
-test('the result meets the site template\'s add-on contract', () => {
-  assert.equal(validateAddon(result, 'demo/addon.mjs'), result);
-});
-
-test('the CSP widens by self scripts, wasm and workers, and by nothing unsafe', () => {
+// The add-on contract is checked by GeoHarness's generator, which validates this module's result on every build
+// (dry run and deploy), and the CSP it widens to by demo/e2e.mjs, which runs the demo under the built site's headers.
+test('the CSP widens by self scripts, wasm and workers, and by nothing else', () => {
   assert.deepEqual(result.csp, { selfScripts: true, wasm: true, workers: true });
-  const csp = /Content-Security-Policy: (.*)/.exec(headersFile({ styleHash: 'S', scriptHashes: ['T', 'B'], csp: result.csp, cached: [] }))[1];
-  assert.match(csp, /script-src 'self' 'sha256-T' 'sha256-B' 'wasm-unsafe-eval'/);
-  assert.match(csp, /worker-src 'self'/);
-  assert.doesNotMatch(csp, /'unsafe-inline'|'unsafe-eval'/);
 });
 
 test('everything is served under /demo/: committed modules and images, and the built files', () => {

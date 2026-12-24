@@ -1,4 +1,4 @@
-// A static server for site/dist that sends the headers site/dist/_headers gives "/*" (the CSP
+// A static server for site-dist that sends the headers site-dist/_headers gives "/*" (the CSP
 // above all), so local checks see what Cloudflare serves. For the e2e check only.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -15,6 +15,7 @@ export function headersForAll(text) {
   const out = {};
   for (const line of lines.slice(start + 1)) {
     if (!/^\s+\S/.test(line)) break;
+    if (line.trim().startsWith('#')) continue;
     const at = line.indexOf(':');
     out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
   }
