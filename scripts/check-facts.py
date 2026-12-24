@@ -90,6 +90,7 @@ def version_claims(version, competitor):
     return {"CITATION.cff": [f'version: "{version}"'], "llms.txt": [f"Version: {version},"],
             "README.md": [f"**Status.** Version {version},", f'heic-rs = "{minor}" ```', f'+ heic-rs = "{minor}" ```'],
             "SECURITY.md": [f"latest published {minor}.x release", f"| {minor}.x | yes |"],
+            "refresh.toml": [f'"+ heic-rs = \\"{minor}\\""'],
             "docs/announcing-0.1.5.md": [f"{downloads} npm downloads"], "bench/browser/README.md": [f"({downloads} downloads"]}
 
 
