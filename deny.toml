@@ -18,9 +18,8 @@ ignore = []
 
 [licenses]
 version = 2
-# heic-rs is MIT OR Apache-2.0 and intends to stay permissively licensed. Nothing
-# copyleft may enter the dependency graph, which is a large part of why the crate
-# exists at all.
+# heic-rs is MIT OR Apache-2.0 and keeps its dependency graph permissively licensed:
+# nothing copyleft may enter it.
 allow = [
     "MIT",
     "Apache-2.0",

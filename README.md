@@ -10,7 +10,7 @@
 **The pure-Rust HEIC / HEIF image decoder and encoder.**
 
 No C toolchain. No `unsafe`. `no_std`-friendly, wasm-ready, MIT OR Apache-2.0 —
-and **4.28× faster** than the AGPL alternative on a 2048×1536 image of twelve tiles.
+and **4.28× faster** than the `heic` crate on a 2048×1536 image of twelve tiles.
 <!-- encode-headline:start -->
 Encodes lossless HEIC **22.7× faster** than the fastest other pure-Rust encoder (heifer 1.9.0, Lossless, Fast) on the Kodak suite.
 <!-- encode-headline:end -->
@@ -40,11 +40,10 @@ them: lossless HEIC that decodes back to exactly the bytes that went in, or loss
 Rust. There is no `libheif`, no `libde265`, no `cmake`, no `build.rs` that shells out, and no
 `unsafe` block anywhere in the chain.
 
-**Why it exists.** Decoding HEIC in Rust used to mean one of two things: bind to the C library
-`libheif` and inherit both a C toolchain and, in practice, GPL-encumbered codec plugins; or use the
-one pure-Rust decoder there was, which is AGPL-3.0. Neither is available to a permissively licensed
-project. `heic-rs` is the third option — the ordinary Rust dual licence, MIT OR Apache-2.0, with
-nothing copyleft flowing into your binary — and it turned out not to cost any speed.
+**Why it exists.** Decoding HEIC in Rust used to mean binding to the C library `libheif`, with its C
+toolchain and codec plugins, or using the one existing pure-Rust decoder. `heic-rs` is pure Rust with
+no C toolchain and no `unsafe`, under the ordinary Rust dual licence, MIT OR Apache-2.0, and it turned
+out not to cost any speed.
 
 It was written for [**CertifiedCopy**](https://certified.sh), which makes a court-ready copy of a
 phone and has to show the photographs on it in a browser, and is released on its own because it is
@@ -140,8 +139,7 @@ Notes on that table:
 - `libheif-rs` wraps the C library `libheif`. The library itself is LGPL-3.0, and the HEVC codec
   plugins usually shipped alongside it (`libde265`, `x265`) carry their own stronger terms, so in
   practice a deployment built this way is GPL-encumbered. You also inherit a C build dependency.
-- `heic` by imazen is genuinely pure Rust, but it is AGPL-3.0. For most commercial use that is a
-  non-starter, and no amount of engineering quality changes that.
+- `heic` by imazen is genuinely pure Rust and is licensed AGPL-3.0.
 - Browsers: as of writing, Safari decodes HEIC in `<img>` and `createImageBitmap`, while Chrome and
   Firefox do not. Browser support moves; check current data before relying on either answer.
 
@@ -391,10 +389,9 @@ made at matched PSNR rather than at matched settings. heic-rs uses every core ev
 picture is coded as independent slices of 128 rows, and a large image as a grid of 512×512 tiles;
 the split depends only on the image size, so the output is the same on any number of threads.
 
-### Against the AGPL alternative
+### Against the `heic` crate
 
-The question this crate has to answer is whether a permissively licensed decoder can be fast enough
-that the licence is the only thing you are choosing on. Here it is, measured rather than claimed.
+How `heic-rs` compares with the other pure-Rust decoder, measured rather than claimed.
 
 **Method.** Whole file in, RGB8 out — open, walk the container, decode every tile, compose, convert
 colour. In the words `benches/results.json` records it in: "Whole file in, RGB8 out. One warm-up discarded, best of nine, decoders run alternately, the cycle repeated ten times, lowest reported."
@@ -620,8 +617,8 @@ is skipped or applied out of order rather than only if it is applied wrongly. Th
 in the corpus; none is left out of the gate.
 
 Comparing against the OS decoder is deliberate. Differential-testing against another implementation
-means inheriting that implementation's bugs as "expected" output, and in this case it would also mean
-running AGPL or LGPL code in our test harness. The platform decoder is independent of both problems.
+means inheriting that implementation's bugs as "expected" output. The platform decoder is independent
+of that problem.
 
 ### The encoder
 
@@ -682,14 +679,14 @@ against libheif-js on your own device.
 default features off the crate has zero dependencies; with them on it has exactly one, `rayon`.
 
 **Can I use it in a closed-source product?** Yes. MIT OR Apache-2.0, the ordinary Rust dual licence,
-with no copyleft obligation flowing into your binary. That is the reason this crate was written.
+with no copyleft obligation flowing into your binary.
 Note that the licence grants no patent rights in the HEVC standard itself — that question is about
 the codec, not about this code, and it is the same question for every HEVC decoder.
 
 **How fast is it?** On an Apple M3 Max, a 2048×1536 HEIC of twelve tiles decodes whole-file to RGB8
 in **1.77 ms** — 1777 megapixels a second — against 7.58 ms for the AGPL crate, 4.28x. On the
 smallest file, a single 64x64 tile, it is 0.023 against 0.025 ms, 1.07x: the margin is thin there,
-and both numbers are in [the table](#against-the-agpl-alternative). In a browser, compiled to
+and both numbers are in [the table](#against-the-heic-crate). In a browser, compiled to
 WebAssembly, see [in the browser](#in-the-browser).
 
 **Does it decode iPhone photos?** Yes, and this is not a given. Above 512 px on a side, HEIC

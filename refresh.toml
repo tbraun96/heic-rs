@@ -8,7 +8,7 @@ homeCards = ["Correctness", "Supported and not supported"]
 # The live hero and the in-browser speed demo (demo/addon.mjs); needs demo/prepare.sh first.
 addon = "demo/addon.mjs"
 
-# The pure-Rust decoder heic-rs is the permissive alternative to (README "How it compares").
+# The pure-Rust decoder heic-rs is compared with (README "How it compares").
 [replaces]
 name = "heic"
 version = "0.1.6"
@@ -25,7 +25,7 @@ dark = "#34d399"
 
 [hero]
 headline = "The pure-Rust HEIC decoder, {stat1} faster than libheif in your browser."
-lede = "Pure Rust, no C, no unsafe, MIT OR Apache-2.0: the permissive alternative to libheif and to the AGPL {replaces.name} crate. Compiled to WebAssembly it decodes a 12-tile HEIC faster than libheif-js, from a download a seventh the size."
+lede = "Pure Rust, no C, no unsafe, MIT OR Apache-2.0. Compiled to WebAssembly it decodes a 12-tile HEIC faster than libheif-js, from a download a seventh the size."
 actions = [
   { label = "Get started", href = "/#quick-start" },
   { label = "See the benchmarks", href = "/#performance" },
