@@ -3,8 +3,8 @@
 
 contact = "contact@avarok.net"
 docsDirs = ["docs"]
-docsDescription = "The {name} documentation: the release announcement, with the benchmarks against the {replaces.license} {replaces.name} crate and libheif in the browser, the method and the limits."
-homeCards = ["Correctness", "Supported and not supported"]
+docsDescription = "The {name} documentation: the benchmarks against the {replaces.license} {replaces.name} crate, libheif in the browser and other pure-Rust encoders, with the method and the limits; the design; compatibility and the conformance suites; and the release announcement."
+homeCards = ["Correctness", "What this does not prove"]
 # The live hero and the in-browser speed demo (demo/addon.mjs); needs demo/prepare.sh first.
 addon = "demo/addon.mjs"
 
@@ -28,7 +28,7 @@ headline = "The pure-Rust HEIC decoder, {stat1} faster than libheif in your brow
 lede = "Pure Rust, no C, no unsafe, MIT OR Apache-2.0. Compiled to WebAssembly it decodes a 12-tile HEIC faster than libheif-js, from a download a seventh the size."
 actions = [
   { label = "Get started", href = "/#quick-start" },
-  { label = "See the benchmarks", href = "/#performance" },
+  { label = "See the benchmarks", href = "/#benchmarks" },
 ]
 migration = [
   "# Cargo.toml: the dependency is one line",
@@ -75,7 +75,7 @@ href = "/docs/"
 
 [[nav]]
 label = "Benchmarks"
-href = "/#performance"
+href = "/#benchmarks"
 
 [[nav]]
 label = "GitHub"

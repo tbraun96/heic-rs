@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Redraw the README's charts and check the tables against the same numbers
         run: |
-          python3 scripts/bench-graph.py --write --check-readme
+          python3 scripts/bench-graph.py --write --check-tables
           python3 scripts/check-facts.py
           python3 bench/encode/summary.py --check
           git add -A -- assets
