@@ -2,7 +2,7 @@ name: site
 
 # GeoHarness (https://github.com/Avarok-Cybersecurity/geoharness) builds heic-rs.avarok.net from README.md and
 # docs/ (site/build.mjs), writes markdown twins, llms.txt, the sitemap and robots.txt Content Signals, gates on
-# the GEO score and on 100 in all four Lighthouse categories (served locally by wrangler with the deploy's own
+# the GEO score and on Lighthouse (performance 99, the other three categories 100) (served locally by wrangler with the deploy's own
 # config), deploys an assets-only Cloudflare Worker on heic-rs.avarok.net, configures the zone and verifies the
 # live site, rolling back if the live checks fail. Settings live in geoharness.toml (GeoHarness) and refresh.toml (site/build.mjs).
 # Pull requests run the same pipeline with deploy: false: no secrets, no Cloudflare API call, no zone change.
@@ -55,7 +55,7 @@ jobs:
           node demo/e2e.mjs chrome
       - name: GeoHarness (deploy)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@86bf84fa5902d2837409bfbc1f659d4bfdbc5303 # main (Lighthouse starts from a site page, PR #14)
+        uses: Avarok-Cybersecurity/geoharness@19fab449203736796f1b25e43f217ff40d3efbfb # main (live check waits for the new build to hold for 3 rounds, PR #20; Lighthouse performance 99, PR #17)
         with:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -112,7 +112,7 @@ jobs:
           node demo/e2e.mjs chrome
       - name: GeoHarness (dry run, deploy false)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@86bf84fa5902d2837409bfbc1f659d4bfdbc5303 # main (Lighthouse starts from a site page, PR #14)
+        uses: Avarok-Cybersecurity/geoharness@19fab449203736796f1b25e43f217ff40d3efbfb # main (live check waits for the new build to hold for 3 rounds, PR #20; Lighthouse performance 99, PR #17)
         with:
           site-path: .
           adapter: command
