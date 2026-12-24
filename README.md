@@ -40,11 +40,10 @@ them: lossless HEIC that decodes back to exactly the bytes that went in, or loss
 Rust. There is no `libheif`, no `libde265`, no `cmake`, no `build.rs` that shells out, and no
 `unsafe` block anywhere in the chain.
 
-**Why it exists.** Decoding HEIC in Rust used to mean one of two things: bind to the C library
-`libheif` and inherit both a C toolchain and, in practice, GPL-encumbered codec plugins; or use the
-one pure-Rust decoder there was, which is AGPL-3.0. Neither is available to a permissively licensed
-project. `heic-rs` is the third option — the ordinary Rust dual licence, MIT OR Apache-2.0, with
-nothing copyleft flowing into your binary — and it turned out not to cost any speed.
+**Why it exists.** Decoding HEIC in Rust used to mean binding to the C library `libheif`, with its C
+toolchain and codec plugins, or using the one existing pure-Rust decoder. `heic-rs` is pure Rust with
+no C toolchain and no `unsafe`, under the ordinary Rust dual licence, MIT OR Apache-2.0, and it turned
+out not to cost any speed.
 
 It was written for [**CertifiedCopy**](https://certified.sh), which makes a court-ready copy of a
 phone and has to show the photographs on it in a browser, and is released on its own because it is
@@ -682,7 +681,7 @@ against libheif-js on your own device.
 default features off the crate has zero dependencies; with them on it has exactly one, `rayon`.
 
 **Can I use it in a closed-source product?** Yes. MIT OR Apache-2.0, the ordinary Rust dual licence,
-with no copyleft obligation flowing into your binary. That is the reason this crate was written.
+with no copyleft obligation flowing into your binary.
 Note that the licence grants no patent rights in the HEVC standard itself — that question is about
 the codec, not about this code, and it is the same question for every HEVC decoder.
 
