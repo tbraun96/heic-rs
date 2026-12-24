@@ -90,7 +90,7 @@ pub fn parse(
             return Err(Error::InvalidData("num_entry_point_offsets too large"));
         }
         if n > 0 {
-            let len = r.ue()? + 1;
+            let len = r.ue_plus(1)?;
             if len > 32 {
                 return Err(Error::InvalidData("offset_len_minus1 > 31"));
             }
