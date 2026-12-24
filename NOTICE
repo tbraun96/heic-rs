@@ -19,9 +19,3 @@ against other encoders, still265 (GPL) and libheif with x265 among them, as
 black boxes from a crate of its own that is never part of heic-rs.
 
 This crate does not grant any patent licence to the HEVC standard itself.
-
-The brand assets under assets/ are CertifiedCopy's (https://certified.sh), used
-here by its own authors; the mark is not licensed for other people's use.
-assets/fonts/ holds three IBM Plex web fonts, used only to render the social
-preview image; IBM Plex is licensed under the SIL Open Font License 1.1, whose
-text is beside them in assets/fonts/LICENSE-IBM-Plex.txt.

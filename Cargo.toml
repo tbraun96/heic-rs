@@ -17,13 +17,13 @@ exclude = [
     "tests/fixtures/fuzz/*",
     "tests/fixtures/encode/*",
     ".github/*",
+    ".avarok/*",
     # The fuzz targets are their own crate and no part of the library.
     "fuzz/*",
     # The README's charts ship (crates.io resolves relative links against the repository,
     # but a vendored copy should still be able to draw them). What it makes them from does not.
-    "assets/fonts/*",
     "assets/og-image.png",
-    "assets/og-image.html",
+    "assets/og-image.svg",
     # The website, its live demo and the browser benchmark: no part of the library.
     "site/*",
     "demo/*",

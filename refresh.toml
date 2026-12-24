@@ -18,10 +18,10 @@ license = "AGPL-3.0"
 programmingLanguage = ["Rust", "WebAssembly"]
 applicationSubCategory = "Rust library"
 
-# CertifiedCopy's emerald (#12B981, the mark's arrow), darkened for light backgrounds.
+# Orange, the sun in assets/mark.svg (#B93D0B) and assets/mark-ondark.svg (#FB923C).
 [accent]
-light = "#047857"
-dark = "#34d399"
+light = "#b93d0b"
+dark = "#fb923c"
 
 [hero]
 headline = "The pure-Rust HEIC decoder, {stat1} faster than libheif in your browser."
