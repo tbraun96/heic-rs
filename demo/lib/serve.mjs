@@ -15,6 +15,7 @@ export function headersForAll(text) {
   const out = {};
   for (const line of lines.slice(start + 1)) {
     if (!/^\s+\S/.test(line)) break;
+    if (line.trim().startsWith('#')) continue;
     const at = line.indexOf(':');
     out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
   }
