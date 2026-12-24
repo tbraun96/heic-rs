@@ -92,6 +92,14 @@ impl<'a> BitReader<'a> {
         Ok((1u32 << zeros) - 1 + rest)
     }
 
+    /// Reads `ue(v)` and adds `k`, the `_minusK` syntax elements' offset. A code near the top of the
+    /// `ue(v)` range plus `k` does not fit, and is refused rather than overflowing.
+    pub fn ue_plus(&mut self, k: u32) -> Result<u32> {
+        self.ue()?
+            .checked_add(k)
+            .ok_or(Error::InvalidData("ue(v) value out of range"))
+    }
+
     /// Reads a signed Exp-Golomb code, `se(v)`.
     pub fn se(&mut self) -> Result<i32> {
         let k = self.ue()?;

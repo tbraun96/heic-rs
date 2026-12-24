@@ -127,18 +127,18 @@ pub fn parse(data: &[u8]) -> Result<Pps> {
     p.tiles_enabled = r.u1()? != 0;
     p.wpp_enabled = r.u1()? != 0;
     if p.tiles_enabled {
-        p.num_tile_cols = r.ue()? as usize + 1;
-        p.num_tile_rows = r.ue()? as usize + 1;
+        p.num_tile_cols = r.ue_plus(1)? as usize;
+        p.num_tile_rows = r.ue_plus(1)? as usize;
         if p.num_tile_cols > 1024 || p.num_tile_rows > 1024 {
             return Err(Error::InvalidData("implausible tile count"));
         }
         p.uniform_spacing = r.u1()? != 0;
         if !p.uniform_spacing {
             for _ in 0..p.num_tile_cols - 1 {
-                p.column_widths.push(r.ue()? as usize + 1);
+                p.column_widths.push(r.ue_plus(1)? as usize);
             }
             for _ in 0..p.num_tile_rows - 1 {
-                p.row_heights.push(r.ue()? as usize + 1);
+                p.row_heights.push(r.ue_plus(1)? as usize);
             }
         }
         p.across_tiles = r.u1()? != 0;
@@ -174,7 +174,7 @@ fn parse_extensions(r: &mut BitReader<'_>, p: &mut Pps) -> Result<()> {
     r.skip(4)?; // pps_extension_4bits
     if range_ext {
         if p.transform_skip {
-            p.log2_max_transform_skip = r.ue()? as usize + 2;
+            p.log2_max_transform_skip = r.ue_plus(2)? as usize;
         }
         if r.u1()? != 0 {
             return Err(Error::Unsupported(
@@ -184,7 +184,7 @@ fn parse_extensions(r: &mut BitReader<'_>, p: &mut Pps) -> Result<()> {
         p.chroma_qp_offset_list_enabled = r.u1()? != 0;
         if p.chroma_qp_offset_list_enabled {
             p.diff_cu_chroma_qp_offset_depth = r.ue()?;
-            let len = r.ue()? as usize + 1;
+            let len = r.ue_plus(1)? as usize;
             if len > 6 {
                 return Err(Error::InvalidData("chroma_qp_offset_list_len_minus1 > 5"));
             }
