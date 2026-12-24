@@ -23,7 +23,7 @@ migration = [
   "# Cargo.toml: the dependency is one line",
   "[dependencies]",
   "- heic = \"0.1\"",
-  "+ heic-rs = \"0.1\"",
+  "+ heic-rs = \"0.2\"",
   "",
   "let options = DecodeOptions::default();",
   "let image = heic_rs::decode(&bytes, &options)?;",

@@ -2,12 +2,13 @@
 
 ## Supported versions
 
-Security fixes land on the latest published 0.1.x release; older minor versions are not backported.
+Security fixes land on the latest published 0.2.x release; older minor versions are not backported.
 
 | Version | Supported |
 |---|---|
-| 0.1.4 and later 0.1.x | yes |
-| 0.1.0 – 0.1.3 | no -- upgrade to 0.1.4 (panics on malformed boxes and HEVC streams, and an item-data amplification, fixed in 0.1.2 to 0.1.4) |
+| 0.2.x | yes |
+| 0.1.4 and later 0.1.x | no -- upgrade to 0.2 |
+| 0.1.0 – 0.1.3 | no -- upgrade to 0.2 (panics on malformed boxes and HEVC streams, and an item-data amplification, fixed in 0.1.2 to 0.1.4) |
 
 ## Reporting a vulnerability
 
