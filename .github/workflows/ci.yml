@@ -72,10 +72,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS on Intel: since 2026-12-17 GitHub's hosted macOS arm64 pool (macos-latest, -15,
-        # -26) has left jobs here queued until GitHub cancels them unacquired after 15 minutes,
-        # "due to capacity constraints"; macos-15-intel acquires a machine within seconds.
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        # Both macOS architectures. Since 2026-12-17 GitHub's hosted arm64 pool (macos-latest)
+        # has often left jobs here unacquired until GitHub cancelled them after 15 minutes, "due
+        # to capacity constraints", while macos-15-intel acquires within seconds; so the Intel
+        # jobs are the required ones and the arm64 jobs are not.
+        os: [ubuntu-latest, macos-15-intel, macos-latest, windows-latest]
         rust: [stable, "1.85"]
     steps:
       - uses: actions/checkout@v7
