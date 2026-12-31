@@ -5,7 +5,7 @@ and its core is no_std plus alloc, so it builds for wasm32-unknown-unknown.
 
 Crate name: heic-rs
 Library name: heic_rs
-Version: 0.2.0, published: https://crates.io/crates/heic-rs
+Version: 0.2.1, published: https://crates.io/crates/heic-rs
 Website: https://heic-rs.avarok.net (decodes a HEIC live in your browser, and races heic-rs against libheif-js)
 Edition: 2024. Minimum supported Rust version: 1.85.
 License: MIT OR Apache-2.0

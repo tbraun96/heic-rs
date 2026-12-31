@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
 ### Fixed
+
+- An item with no `colr` takes its colour from the sequence parameter set that its first slice uses,
+  through that slice's picture parameter set, instead of from the first picture parameter set.
+  An active set that signals no colour now uses the documented fallback. For a grid the first tile
+  still speaks for all of them. Reported by
+  [@dotCooCoo](https://github.com/storytold/vectorcraft/pull/17060#issuecomment-8261126136) in a
+  review of the VectorCraft update to 0.2.0; thank you.
 
 - Exp-Golomb `_minusK` fields at the top of the `ue(v)` range are refused instead of overflowing
   (a panic with overflow checks on, found by the `probe` fuzz job), and a bit depth is range-checked

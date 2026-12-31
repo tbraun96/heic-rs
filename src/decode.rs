@@ -211,18 +211,25 @@ fn resolve_nclx(ctx: &Context<'_>, id: u32, p: &ItemProps<'_>) -> Result<Nclx> {
     // speaks for all: a grid is assembled from pictures of one kind.
     let coded = match ctx.grid(id)? {
         Some((_, tiles)) => match tiles.first() {
-            Some(tile) => coded_signal(&ctx.props(*tile)?)?,
+            Some(tile) => coded_signal(ctx, *tile, &ctx.props(*tile)?)?,
             None => None,
         },
-        None => coded_signal(p)?,
+        None => coded_signal(ctx, id, p)?,
     };
     Ok(pick_nclx(None, coded))
 }
 
-/// What the bitstream of a coded item says about colour.
-fn coded_signal(p: &ItemProps<'_>) -> Result<Option<VideoSignal>> {
+/// What the bitstream of a coded item says about colour, from the sequence
+/// parameter set its first slice actually uses (ITU-T H.265, 7.4.3.3.1).
+fn coded_signal(ctx: &Context<'_>, id: u32, p: &ItemProps<'_>) -> Result<Option<VideoSignal>> {
     let Some(hvcc) = p.hvcc.as_ref() else {
         return Ok(None);
     };
-    hevc::video_signal(&hvcc.parameter_sets())
+    let data = ctx.item_data(id)?;
+    let nals = hvcc.split_nals(&data)?;
+    hevc::decode_active_video_signal(&hvcc.parameter_sets(), &nals)
 }
+
+#[cfg(test)]
+#[path = "decode_active_colour_tests.rs"]
+mod active_colour_tests;

@@ -93,6 +93,14 @@ pub fn video_signal(parameter_sets: &[&[u8]]) -> Result<Option<VideoSignal>> {
     Ok(sets.first_sps()?.video_signal)
 }
 
+/// The colour signal of the SPS that the first slice uses, through its PPS.
+pub(crate) fn decode_active_video_signal(
+    parameter_sets: &[&[u8]],
+    slices: &[&[u8]],
+) -> Result<Option<VideoSignal>> {
+    Ok(decode::active_video_signal(parameter_sets, slices)?)
+}
+
 /// Decode one still picture from an Annex-B byte stream.
 ///
 /// Start codes are located, the NAL units split out and sorted into parameter
