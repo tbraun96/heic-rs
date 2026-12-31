@@ -221,6 +221,24 @@ and to s17sh70x2jfl031ag for the fuzzing reports behind 0.1.4. The full list is 
 It does not decode AVIF (the error names AVIF explicitly), image sequences, animation, `iovl` overlays or inter-predicted pictures. It supports some HEVC range-extension tools, including the ones used for lossless coding, but not all of them. It does not encode 16-bit samples, lossy 4:4:4 or image sequences. Unsupported input comes back as `Error::Unsupported` naming the reason.
 Alpha decoding end to end and portable SIMD for colour conversion are on the roadmap.
 
+## Where is heic-rs used?
+
+[PhotoCraft](https://github.com/storytold/photocraft),
+[LightCraft](https://github.com/storytold/lightcraft) and
+[FigCraft](https://github.com/storytold/figcraft) depend on heic-rs through
+[craft-heif](https://github.com/storytold/craft-libs/blob/main/crates/heif/README.md), the shared HEIF
+decoder in storytold/craft-libs. [VectorCraft](https://github.com/storytold/vectorcraft) and
+[OmniGet](https://github.com/tonhowtf/omniget) depend on heic-rs directly. All five currently lock a
+0.1 version.
+
+## Upgrading from 0.1
+
+In Cargo, 0.2 is a separate compatibility line from 0.1, so existing projects need to change their
+dependency to `heic-rs = "0.2"`. The 0.2.0 release adds to the API, keeps Rust 1.85 as the minimum
+version, and decodes HEVC in about a fifth less time with the same samples.
+Since 0.1.5, heic-rs also decodes 4:2:2 pictures and 4:4:4 pictures with 4×4 transform blocks, and
+uses colour information declared on grid tiles or in the HEVC bitstream.
+
 ## How do I use it?
 
 ```
