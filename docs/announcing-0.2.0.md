@@ -239,6 +239,8 @@ version, and decodes HEVC in about a fifth less time with the same samples.
 Since 0.1.5, heic-rs also decodes 4:2:2 pictures and 4:4:4 pictures with 4×4 transform blocks, and
 uses colour information declared on grid tiles or in the HEVC bitstream.
 
+Version 0.2.1 fixes colour selection when a file carries more than one parameter set.
+
 ## How do I use it?
 
 ```
