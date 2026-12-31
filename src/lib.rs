@@ -65,6 +65,9 @@ extern crate alloc;
 #[cfg(all(feature = "std", not(test)))]
 extern crate std;
 
+#[cfg(test)]
+extern crate self as heic_rs;
+
 pub mod boxes;
 pub mod color;
 pub mod context;

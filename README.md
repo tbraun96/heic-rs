@@ -32,7 +32,7 @@ Encodes lossless HEIC **22.7× faster** than the fastest other pure-Rust encoder
 
 ---
 
-**Status.** Version 0.2.0, [on crates.io](https://crates.io/crates/heic-rs); API documentation on [docs.rs](https://docs.rs/heic-rs).
+**Status.** Version 0.2.1, [on crates.io](https://crates.io/crates/heic-rs); API documentation on [docs.rs](https://docs.rs/heic-rs).
 
 **What it is.** `heic-rs` reads the HEIC and HEIF files an iPhone or a Mac produces — the ISOBMFF
 container, the HEVC still-picture bitstream inside it, the grid of tiles a photograph is stored as,

@@ -44,14 +44,7 @@ pub fn decode(sets: &ParameterSets, slices: &[&[u8]]) -> Result<Frame> {
         parsed.push((h, Rbsp::from_nal(nal)?));
     }
     let first = parsed.first().ok_or(Error::NoSlices)?;
-    let probe_pps = {
-        let r = &mut crate::hevc::bits::BitReader::new(&first.1.data);
-        r.u1()?;
-        if first.0.is_irap() {
-            r.u1()?;
-        }
-        r.ue()?
-    };
+    let probe_pps = slice_pps_id(&first.0, &first.1.data)?;
     let pps = sets.pps(probe_pps)?;
     let sps = sets.sps(pps.sps_id)?;
     if sps.implicit_rdpcm {
@@ -102,6 +95,38 @@ pub fn decode(sets: &ParameterSets, slices: &[&[u8]]) -> Result<Frame> {
     deblock(&mut pic, &fi);
     sao(&mut pic, &fi);
     Ok(crop(pic, sps))
+}
+
+/// The picture parameter set a slice header names, before the rest of that
+/// header (ITU-T H.265, 7.3.6.1 and 7.4.3.3.1).
+fn slice_pps_id(h: &NalHeader, data: &[u8]) -> Result<u32> {
+    let r = &mut crate::hevc::bits::BitReader::new(data);
+    r.u1()?;
+    if h.is_irap() {
+        r.u1()?;
+    }
+    r.ue()
+}
+
+/// The colour signal of the sequence parameter set the first coded slice uses.
+pub(crate) fn active_video_signal(
+    parameter_sets: &[&[u8]],
+    slices: &[&[u8]],
+) -> Result<Option<crate::hevc::VideoSignal>> {
+    let sets = ParameterSets::parse(parameter_sets)?;
+    for nal in slices {
+        let h = NalHeader::parse(nal)?;
+        if !h.is_vcl() || h.layer_id != 0 {
+            continue;
+        }
+        // Two header bytes and at most 63 bits of the three leading fields,
+        // plus emulation prevention bytes: nothing later in the slice is needed.
+        let prefix = &nal[..nal.len().min(2 + 16)];
+        let r = Rbsp::from_nal(prefix)?;
+        let pps = sets.pps(slice_pps_id(&h, &r.data)?)?;
+        return Ok(sets.sps(pps.sps_id)?.video_signal);
+    }
+    Err(Error::NoSlices)
 }
 
 /// Derives the scaling factors in force for the picture, if any.
