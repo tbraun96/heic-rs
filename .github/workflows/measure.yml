@@ -57,7 +57,7 @@ jobs:
       - name: The crate's own benchmarks, now and with the first colour kernel
         shell: bash
         env:
-          FIRST_KERNEL: 481e589
+          FIRST_KERNEL: "481e589"
         run: |
           set -euo pipefail
           git worktree add --detach "$RUNNER_TEMP/first" "$FIRST_KERNEL"

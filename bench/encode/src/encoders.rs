@@ -65,7 +65,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     let mut out = vec![
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossless,
             "lossless",
             Heic,
@@ -73,7 +73,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
         ),
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossless,
             "lossless, 1 thread",
             Heic,
@@ -81,7 +81,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
         ),
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossy,
             &format!("q{quality}"),
             Heic,
@@ -89,7 +89,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
         ),
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossy,
             &format!("q{quality}, 1 thread"),
             Heic,
@@ -195,7 +195,12 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
 }
 
 /// The version under test: this checkout.
-pub const HEIC_RS: &str = "0.2.0";
+pub fn heic_rs_version() -> &'static str {
+    include_str!("../../../Cargo.toml")
+        .lines()
+        .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
+        .expect("Cargo.toml states the version")
+}
 
 fn heifer(o: heifer::EncodeOptions) -> Run {
     Box::new(move |img, _| {
