@@ -33,10 +33,6 @@ pub struct CtbFilter {
     pub tc_offset_div2: i8,
     /// `slice_loop_filter_across_slices_enabled_flag`.
     pub across_slices: bool,
-    /// `pps_cb_qp_offset + slice_cb_qp_offset`.
-    pub cb_qp_offset: i16,
-    /// `pps_cr_qp_offset + slice_cr_qp_offset`.
-    pub cr_qp_offset: i16,
     /// SAO parameters for Y, Cb and Cr.
     pub sao: [SaoCtb; 3],
 }
@@ -48,8 +44,6 @@ impl Default for CtbFilter {
             beta_offset_div2: 0,
             tc_offset_div2: 0,
             across_slices: true,
-            cb_qp_offset: 0,
-            cr_qp_offset: 0,
             sao: [SaoCtb::default(); 3],
         }
     }
@@ -74,6 +68,9 @@ pub struct FilterInfo {
     pub pic_w_ctbs: usize,
     /// `PicHeightInCtbsY`.
     pub pic_h_ctbs: usize,
+    /// `pps_cb_qp_offset` and `pps_cr_qp_offset`. Deblocking leaves out the
+    /// offsets of slices and coding units (clause 8.7.2.5.5).
+    pub chroma_qp_offsets: [i32; 2],
     /// `pcm_loop_filter_disabled_flag`.
     pub pcm_loop_filter_disabled: bool,
     /// `loop_filter_across_tiles_enabled_flag`.
@@ -89,9 +86,12 @@ pub struct FilterInfo {
 }
 
 impl FilterInfo {
-    /// True when a filter may cross from CTB `a` into CTB `b` (raster addresses).
+    /// True when a filter may cross from CTB `a` into CTB `b` or back (raster
+    /// addresses).
     ///
-    /// `b` is the CTB containing the samples being modified.
+    /// Between two slices the flag of the later one in decoding order decides,
+    /// whichever of them holds the sample being filtered: it is about the left
+    /// and upper boundaries of its slice (clauses 7.4.7.1 and 8.7.3.2).
     #[inline]
     pub fn may_cross(&self, a: usize, b: usize) -> bool {
         if a == b {
@@ -100,10 +100,14 @@ impl FilterInfo {
         if self.tile_id[a] != self.tile_id[b] && !self.across_tiles {
             return false;
         }
-        if self.slice_addr[a] != self.slice_addr[b] && !self.ctb[b].across_slices {
-            return false;
-        }
-        true
+        // Tiles are decoded in order of their number, and the blocks of one
+        // tile in order of their address.
+        let later = if (self.tile_id[a], a) > (self.tile_id[b], b) {
+            a
+        } else {
+            b
+        };
+        self.slice_addr[a] == self.slice_addr[b] || self.ctb[later].across_slices
     }
 
     /// True when the in-loop filters must leave a coding unit alone, by its

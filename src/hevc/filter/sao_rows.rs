@@ -29,7 +29,8 @@ fn sign(a: u16, b: u16) -> i16 {
     i16::from(a > b) - i16::from(a < b)
 }
 
-/// Band offset (clause 8.7.3.2, `SaoTypeIdx` 1) of the samples `src`.
+/// Band offset (clause 8.7.3.2, `SaoTypeIdx` 1) of the samples `src`. The four
+/// bands from `position` on go round from the last of the 32 to the first.
 pub(super) fn band(
     dst: &mut [u16],
     src: &[u16],
@@ -40,7 +41,7 @@ pub(super) fn band(
 ) {
     let position = i16::from(position);
     for (d, &v) in dst.iter_mut().zip(src) {
-        let k = (v >> (shift & 15)) as i16 - position;
+        let k = ((v >> (shift & 15)) as i16 - position) & 31;
         *d = apply(v, pick(k, offsets), max);
     }
 }

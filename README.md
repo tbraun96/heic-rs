@@ -160,7 +160,7 @@ Rust 1.85 or newer (edition 2024); CI tests stable and 1.85 on Linux, macOS and 
 - **Writes** 8-bit RGB, RGBA, BGR, BGRA and grey: lossless (bit exact, HEVC 4:4:4) or lossy (HEVC
   Main 4:2:0), with alpha and grids.
 - **Not supported**, reported as `Error::Unsupported`: AVIF, image sequences, `iovl` overlays, inter
-  prediction, dependent slices, and the range-extension tools beyond lossless, 4:4:4 and monochrome.
+  prediction, and the range-extension tools beyond lossless, 4:4:4 and monochrome.
 
 The full list, the conformance suites and the alternatives are in [docs/COMPAT.md](docs/COMPAT.md).
 

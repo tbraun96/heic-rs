@@ -193,7 +193,7 @@ fn residuals_are_added_to_the_prediction_at_every_depth() {
         assert_eq!(got, added(&pred, &r, n, bit_depth), "skipped {what}");
 
         let mut got = pred.clone();
-        add_bypassed(&c, n, bit_depth, &mut got, 40);
+        add_bypassed(&c, n, bit_depth, false, &mut got, 40);
         assert_eq!(got, added(&pred, &d, n, bit_depth), "bypassed {what}");
     }
 }

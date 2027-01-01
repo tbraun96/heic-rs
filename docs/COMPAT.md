@@ -99,8 +99,8 @@ Not supported, and reported as `Error::Unsupported` with a message naming the re
 - `iovl` overlay derivation.
 - Encoding 16-bit samples, lossy 4:4:4, and image sequences.
 - Inter prediction, P and B slices, and multi-picture sequences: this decodes still pictures.
-- Dependent slice segments; the multilayer, 3D and screen-content extensions; and the
-  range-extension tools RDPCM, extended precision and CABAC bypass alignment.
+- The multilayer, 3D and screen-content extensions; and the range-extension tools RDPCM,
+  cross-component prediction, extended precision and CABAC bypass alignment.
 
 ## Alternatives
 

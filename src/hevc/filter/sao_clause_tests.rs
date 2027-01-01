@@ -16,11 +16,12 @@ fn offset_of(
 ) -> Option<i32> {
     let rec = i32::from(src.at(px, py));
     if s.type_idx == BAND {
-        let k = (rec >> (depth - 5)) - i32::from(s.band_position);
-        return usize::try_from(k)
-            .ok()
-            .and_then(|k| s.offsets.get(k))
-            .map(|&v| i32::from(v));
+        let mut table = [0usize; 32];
+        for k in 0..4 {
+            table[(k + usize::from(s.band_position)) & 31] = k + 1;
+        }
+        let values = [0, s.offsets[0], s.offsets[1], s.offsets[2], s.offsets[3]];
+        return Some(values[table[(rec >> (depth - 5)) as usize]].into());
     }
     let mut idx = 2;
     for (dx, dy) in EO[usize::from(s.eo_class & 3)] {
@@ -28,12 +29,23 @@ fn offset_of(
         if nx >= src.width || ny >= src.height {
             return None;
         }
-        if !info.may_cross(info.ctb_of(nx * sw, ny * sh), addr) {
+        if apart(info, info.ctb_of(nx * sw, ny * sh), addr) {
             return None;
         }
         idx += (rec - i32::from(src.at(nx, ny))).signum();
     }
     Some([s.offsets[0], s.offsets[1], 0, s.offsets[2], s.offsets[3]][idx as usize].into())
+}
+
+/// The conditions under which `edgeIdx` is 0 for a neighbour in the coding
+/// tree block `near` of a sample in `cur`. In these pictures a slice never
+/// comes with tiles, so the raster address is the decoding order.
+fn apart(info: &FilterInfo, near: usize, cur: usize) -> bool {
+    let another_slice = info.slice_addr[near] != info.slice_addr[cur];
+    let flag = |ctb: usize| info.ctb[ctb].across_slices;
+    (another_slice && near < cur && !flag(cur))
+        || (another_slice && cur < near && !flag(near))
+        || (!info.across_tiles && info.tile_id[near] != info.tile_id[cur])
 }
 
 /// The clause, one sample at a time, from a copy of the whole picture.
@@ -85,8 +97,9 @@ fn random_picture(seed: u64) -> (Picture, FilterInfo) {
     let depth = [8u8, 10, 12, 16][next(4) as usize];
     let split = next(3);
     let first_of_second = next(cols as u32 * rows as u32);
-    let ctb = (0..cols * rows).map(|_| CtbFilter {
-        across_slices: next(2) == 0,
+    let across = [next(2) == 0, next(2) == 0];
+    let ctb = (0..cols * rows).map(|a| CtbFilter {
+        across_slices: across[usize::from(a as u32 >= first_of_second)],
         sao: core::array::from_fn(|_| SaoCtb {
             type_idx: next(3) as u8,
             eo_class: next(4) as u8,
@@ -117,6 +130,7 @@ fn random_picture(seed: u64) -> (Picture, FilterInfo) {
                 }
             })
             .collect(),
+        chroma_qp_offsets: [0; 2],
         pcm_loop_filter_disabled: next(2) == 0,
         across_tiles: next(2) == 0,
         sao_enabled: true,

@@ -1,7 +1,7 @@
 //! Slice segment data: the CTU loop, tiles and wavefront substreams (7.3.8.1).
 
 use super::ctu::coding_tree_unit;
-use super::geom::Geometry;
+use super::geom::{Geometry, Start};
 use super::near::Near;
 use super::state::Dec;
 use crate::hevc::cabac::{Cabac, NUM_CTX};
@@ -14,7 +14,8 @@ use crate::hevc::ps::{Pps, Sps};
 use crate::hevc::slice::SliceHeader;
 use alloc::vec::Vec;
 
-/// Decodes one slice segment into the picture.
+/// Decodes one slice segment into the picture. `kept` goes from one slice
+/// segment of the picture to the next.
 #[allow(clippy::too_many_arguments)]
 pub fn decode_slice<'a>(
     sps: &'a Sps,
@@ -25,6 +26,7 @@ pub fn decode_slice<'a>(
     fi: &'a mut FilterInfo,
     h: SliceHeader,
     rbsp: &'a Rbsp,
+    kept: &mut Kept,
 ) -> Result<()> {
     let starts = substream_starts(&h, rbsp);
     let qp_bd_y = 6 * (sps.bit_depth_y as i32 - 8);
@@ -35,8 +37,6 @@ pub fn decode_slice<'a>(
         beta_offset_div2: h.beta_offset_div2.clamp(-6, 6) as i8,
         tc_offset_div2: h.tc_offset_div2.clamp(-6, 6) as i8,
         across_slices: h.across_slices,
-        cb_qp_offset: (pps.cb_qp_offset + h.cb_qp_offset) as i16,
-        cr_qp_offset: (pps.cr_qp_offset + h.cr_qp_offset) as i16,
         sao: Default::default(),
     };
     let mut d = Dec {
@@ -77,38 +77,31 @@ pub fn decode_slice<'a>(
         sh: h,
         cab,
     };
-    let mut saved: Option<(usize, [u8; NUM_CTX])> = None;
-    let mut ts = geo.rs_to_ts[d.sh.segment_address as usize] as usize;
+    let first = geo.rs_to_ts[d.sh.segment_address as usize] as usize;
+    let mut ts = first;
     let mut sub = 0usize;
     loop {
-        if ts >= geo.size_ctbs {
-            return Err(Error::InvalidData("slice runs past the end of the picture"));
-        }
         let rs = geo.ts_to_rs[ts] as usize;
-        if ts == geo.rs_to_ts[d.sh.segment_address as usize] as usize
-            && pps.wpp_enabled
-            && rs % geo.w_ctbs == 0
-        {
-            restore_wpp(&mut d, &saved, rs, geo);
-        }
         d.fi.slice_addr[rs] = d.sh.slice_address;
         d.fi.ctb[rs] = ctb_template;
         d.near = Near::new(sps, geo, d.fi, rs);
+        let start = geo.starts(ts, pps.wpp_enabled);
+        if ts == first || start != Start::Within {
+            start_entropy(&mut d, start, kept);
+        }
         coding_tree_unit(&mut d, rs)?;
-        if pps.wpp_enabled && (rs % geo.w_ctbs == 1 || geo.w_ctbs == 1) {
-            saved = Some((rs / geo.w_ctbs, d.cab.ctx));
+        if pps.wpp_enabled && geo.second_in_tile_row(rs) {
+            kept.above = Some(Entropy::of(&d));
         }
         if d.cab.terminate()? != 0 {
-            break; // end_of_slice_segment_flag
+            kept.before = Some((Entropy::of(&d), d.qp_last));
+            return Ok(()); // end_of_slice_segment_flag
         }
         ts += 1;
         if ts >= geo.size_ctbs {
             return Err(Error::InvalidData("slice runs past the end of the picture"));
         }
-        let next = geo.ts_to_rs[ts] as usize;
-        let new_tile = geo.tile_id[next] != geo.tile_id[rs];
-        let new_row = pps.wpp_enabled && next % geo.w_ctbs == 0;
-        if new_tile || new_row {
+        if geo.starts(ts, pps.wpp_enabled) != Start::Within {
             d.cab.terminate()?; // end_of_subset_one_bit, always 1
             sub += 1;
             // The entry point says where the next substream starts; without one
@@ -117,38 +110,62 @@ pub fn decode_slice<'a>(
                 .get(sub)
                 .copied()
                 .unwrap_or_else(|| d.cab.aligned_pos());
-            if new_row && !new_tile {
-                restore_wpp(&mut d, &saved, next, geo);
-            } else {
-                let qp = d.sh.qp;
-                d.cab.init_contexts(qp);
-            }
             d.cab.restart_at(off)?;
-            d.first_qg = true;
-            d.stat_coeff = [0; 4];
-            d.qp_last = d.sh.qp;
         }
     }
-    Ok(())
 }
 
-/// Restores the wavefront context state saved from the row above, if usable.
-fn restore_wpp(d: &mut Dec<'_>, saved: &Option<(usize, [u8; NUM_CTX])>, rs: usize, geo: &Geometry) {
-    let row = rs / geo.w_ctbs;
-    if row > 0 {
-        if let Some((saved_row, ctx)) = saved {
-            let above_right = (row - 1) * geo.w_ctbs + usize::from(geo.w_ctbs > 1);
-            if *saved_row == row - 1
-                && geo.tile_id[above_right] == geo.tile_id[rs]
-                && d.fi.slice_addr[above_right] == d.sh.slice_address
-            {
-                d.cab.ctx = *ctx;
-                return;
-            }
+/// What the entropy decoder adapts to: the context variables and `StatCoeff`.
+#[derive(Clone, Copy)]
+struct Entropy {
+    ctx: [u8; NUM_CTX],
+    stat_coeff: [i32; 4],
+}
+
+impl Entropy {
+    fn of(d: &Dec<'_>) -> Entropy {
+        Entropy {
+            ctx: d.cab.ctx,
+            stat_coeff: d.stat_coeff,
         }
     }
-    let qp = d.sh.qp;
-    d.cab.init_contexts(qp);
+}
+
+/// What the storage process of clause 9.3.1 keeps for later in the picture.
+#[derive(Default)]
+pub struct Kept {
+    /// After the second coding tree block of the last row of a tile.
+    above: Option<Entropy>,
+    /// At the end of the slice segment before, and the `QpY` it ended with.
+    before: Option<(Entropy, i32)>,
+}
+
+/// Initialises the entropy decoder and the predicted quantiser at the start
+/// of a slice segment, a tile or a wavefront row (clauses 9.3.2.1 and 8.6.1).
+fn start_entropy(d: &mut Dec<'_>, start: Start, kept: &Kept) {
+    let from = match start {
+        Start::Tile => None,
+        // What the row above kept holds when the block above and to the right
+        // of this one is available.
+        Start::Row => kept.above.filter(|_| d.near.above_right()),
+        Start::Within => match kept.before {
+            Some((entropy, qp)) if d.sh.dependent => {
+                (d.first_qg, d.qp_last) = (false, qp);
+                d.cab.ctx = entropy.ctx;
+                d.stat_coeff = entropy.stat_coeff;
+                return;
+            }
+            _ => None,
+        },
+    };
+    d.first_qg = true;
+    d.qp_last = d.sh.qp;
+    d.cab.init_contexts(d.sh.qp);
+    d.stat_coeff = [0; 4];
+    if let Some(entropy) = from {
+        d.cab.ctx = entropy.ctx;
+        d.stat_coeff = entropy.stat_coeff;
+    }
 }
 
 /// Converts the entry point offsets into RBSP byte offsets.

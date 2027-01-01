@@ -132,8 +132,11 @@ fn transform_unit(
     };
     reconstruct(d, x0, y0, log2_size, 0, mode_y, residual);
     if chroma_here {
+        // In 4:4:4 each quarter of a split coding unit, which is one of the
+        // smallest size, has its own mode; however deep the transform tree is.
         let mode_c = d.mode_c[if d.cat == 3 && d.intra_split {
-            blk_idx
+            let bit = d.sps.log2_min_cb - 1;
+            ((y0 >> bit) & 1) * 2 + ((x0 >> bit) & 1)
         } else {
             0
         }];

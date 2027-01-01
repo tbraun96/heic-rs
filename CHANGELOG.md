@@ -18,8 +18,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of a copy of the plane. With wasm SIMD on, the transforms and the deblocking filter use its
   instructions directly.
 
+### Added
+
+- Dependent slice segments are decoded. Until now a picture that has them was refused.
+
 ### Fixed
 
+- **Some files decode to other pixels than before, and to the right ones now.** The decoder departed
+  from H.265 in these places, each of which now has a test against the reference software of the
+  standard:
+  - SAO band offset with a band position of 29 to 31 did not go round to the first bands.
+  - SAO and deblocking between two slices that differ in
+    `slice_loop_filter_across_slices_enabled_flag` did not always use the flag of the later slice.
+  - Deblocking of chroma counted the chroma QP offset of the slice, and not only that of the picture.
+  - Wavefronts (WPP) went wrong in pictures one coding tree block wide, in pictures with several
+    tiles, and with persistent Rice adaptation.
+  - The Rice parameter stopped at 4 with persistent Rice adaptation.
+  - 4:4:4 pictures with NxN intra prediction and a deeper transform tree could take the chroma mode
+    of another quarter of the block.
+  - Transform-skip rotation reached blocks larger than 4x4, and not the lossless ones.
+  - A 4x4 scaling list signalled as the default one was not flat.
+- Chroma QP offsets and SAO offset scales outside the range the standard allows are refused.
 - In WebKit on x86-64 the WebAssembly build with SIMD gave wrong pixels from about the second picture
   on, once WebKit's optimising compiler had taken over the 8x8 planar predictor and ran it wrongly.
   That predictor no longer has the code it mistranslates. Seen in Playwright's WebKit 26.4, on Linux
@@ -27,6 +46,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Testing
 
+- The pictures of the official conformance streams (H.265.1) that stand alone were compared with the
+  reference software: 281 of 345 are decoded, all of them exactly, and the other 64 are refused
+  for range-extension tools this crate does not support.
 - The Bench workflow compares a pull request with its base branch and with libheif-js, in Chromium,
   WebKit and Firefox and natively, and CI runs the library's tests in WebAssembly with SIMD.
 

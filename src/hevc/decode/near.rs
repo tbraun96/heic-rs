@@ -68,6 +68,11 @@ impl Near {
         }
     }
 
+    /// True when the coding tree block above and to the right is available.
+    pub fn above_right(&self) -> bool {
+        self.above[2]
+    }
+
     /// True when the block covering `(xn, yn)` is available for prediction
     /// from the block at `(xc, yc)` of this coding tree block. The two are at
     /// most one coding tree block apart. A position left of or above the

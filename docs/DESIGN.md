@@ -30,7 +30,7 @@ chain:
 
 `probe()` reads the container and never decodes pixels. `decode()` produces an `Image`; `encode()`
 produces a file. A bitstream that uses a coding tool this decoder does not implement — inter
-prediction, dependent slices, RDPCM and the other range-extension tools beyond 4:4:4, monochrome
+prediction, RDPCM and the other range-extension tools beyond 4:4:4, monochrome
 and lossless coding — comes back as `Error::Unsupported` naming that tool, never as wrong pixels.
 
 ## Why pure Rust

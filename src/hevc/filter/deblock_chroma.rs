@@ -66,10 +66,10 @@ fn segment<const VER: bool>(pic: &mut Picture, info: &FilterInfo, x: usize, y: u
     let max = (1i32 << info.bit_depth_c) - 1;
     let tc_offset = i32::from(cf.tc_offset_div2) << 1;
     for (plane, offset) in [
-        (&mut pic.cb, cf.cb_qp_offset),
-        (&mut pic.cr, cf.cr_qp_offset),
+        (&mut pic.cb, info.chroma_qp_offsets[0]),
+        (&mut pic.cr, info.chroma_qp_offsets[1]),
     ] {
-        let qpc = chroma_qp_from_luma(qpl + i32::from(offset), info.chroma_array_type);
+        let qpc = chroma_qp_from_luma(qpl + offset, info.chroma_array_type);
         let qtc = clip3(0, 53, qpc + 2 * (BS - 1) + tc_offset);
         let tc = TC_TABLE[qtc as usize] * scale;
         if tc == 0 {

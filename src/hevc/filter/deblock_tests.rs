@@ -18,6 +18,7 @@ pub(super) fn mk_info(disabled: bool) -> FilterInfo {
         ctb_log2: 4,
         pic_w_ctbs: 1,
         pic_h_ctbs: 1,
+        chroma_qp_offsets: [0; 2],
         pcm_loop_filter_disabled: false,
         across_tiles: true,
         sao_enabled: false,
