@@ -47,7 +47,7 @@ jobs:
       - uses: ./.github/actions/demo-prep
       - name: GeoHarness (deploy)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@85ccc0f1ab0dc9bb8737c09ab8b7056756bb1ee6 # main (project sites, PR #23; certificate fix, PR #24)
+        uses: Avarok-Cybersecurity/geoharness@7a069033b4f4656dc770d8139a8b2840cd04cb8f # main (dependency counts PR #26, long words PR #27)
         with:
           cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -96,7 +96,7 @@ jobs:
       - uses: ./.github/actions/demo-prep
       - name: GeoHarness (dry run, deploy false)
         id: geoharness
-        uses: Avarok-Cybersecurity/geoharness@85ccc0f1ab0dc9bb8737c09ab8b7056756bb1ee6 # main (project sites, PR #23; certificate fix, PR #24)
+        uses: Avarok-Cybersecurity/geoharness@7a069033b4f4656dc770d8139a8b2840cd04cb8f # main (dependency counts PR #26, long words PR #27)
         with:
           site-path: .
           adapter: project
