@@ -1,118 +1,155 @@
 //! Level, sign and remainder decoding for one 4x4 residual sub-block.
 
-use super::residual_ctx::read_remaining;
-use super::state::Dec;
-use crate::hevc::cabac::off;
-use crate::hevc::error::Result;
-use crate::hevc::scan::sub_scan;
+use crate::hevc::cabac::{Arith, NUM_CTX, PEEK, off};
+use crate::hevc::error::{Error, Result};
+use crate::hevc::scan::SUB_RASTER;
+use crate::hevc::transform::Scale;
+
+/// Longest prefix `coeff_abs_level_remaining` may have.
+const MAX_PREFIX: u32 = 24;
+
+/// What the sub-blocks of one transform block have in common.
+pub struct Block<'a> {
+    /// The scaled coefficients, at `y * n + x`.
+    pub coeffs: &'a mut [i32; 1024],
+    /// The `StatCoeff` in force, with persistent Rice adaptation only.
+    pub stat_coeff: Option<&'a mut i32>,
+    /// How levels become coefficients; `None` when they are residuals as is.
+    pub scale: Option<Scale<'a>>,
+    /// Sign data hiding is on for this block.
+    pub hides_signs: bool,
+    pub chroma: bool,
+    pub log2_size: usize,
+    pub scan_idx: usize,
+    /// No level of the sub-block before was greater than one.
+    pub all_ones: bool,
+}
 
 /// Decodes the greater1, greater2, sign and remainder bins of one sub-block.
 ///
-/// `sig` lists the significant scan positions of the sub-block, highest first,
-/// which is the order every one of these syntax elements is coded in.
-#[allow(clippy::too_many_arguments)]
+/// The first `num` entries of `sig` are the significant scan positions of the
+/// sub-block, highest first, which is the order every one of these syntax
+/// elements is coded in; `num` is not zero. `inner` is false for the
+/// sub-block that holds the DC coefficient.
+#[inline(always)]
 pub fn decode_levels(
-    d: &mut Dec<'_>,
-    sig: &[u8],
-    i: usize,
-    c_idx: usize,
-    c1: &mut i32,
-    sb_type: usize,
-    log2_size: usize,
-    scan_idx: usize,
-    xs: usize,
-    ys: usize,
+    a: &mut Arith<'_>,
+    ctx: &mut [u8; NUM_CTX],
+    b: &mut Block<'_>,
+    sig: &[u8; 16],
+    num: usize,
+    inner: bool,
+    (xs, ys): (usize, usize),
 ) -> Result<()> {
-    let mut ctx_set = if i > 0 && c_idx == 0 { 2 } else { 0 };
-    if *c1 == 0 {
-        ctx_set += 1;
-    }
-    *c1 = 1;
-    let num = sig.len();
-    if num == 0 {
-        return Ok(());
-    }
-    let base = off::GT1 + ctx_set * 4 + if c_idx > 0 { 16 } else { 0 };
+    let ctx_set = 2 * usize::from(inner && !b.chroma) + usize::from(!b.all_ones);
+    let base = off::GT1 + ctx_set * 4 + 16 * usize::from(b.chroma);
     // Bit `k` of `gt1` is `coeff_abs_level_greater1_flag` of `sig[k]`.
-    let mut gt1 = 0u16;
-    let mut last_gt1 = usize::MAX;
+    let mut gt1 = 0u32;
+    let mut c1 = 1usize;
     for k in 0..num.min(8) {
-        let bin = d.cab.decision(base + (*c1).min(3) as usize) != 0;
-        if bin {
-            gt1 |= 1 << k;
-            *c1 = 0;
-            if last_gt1 == usize::MAX {
-                last_gt1 = k;
-            }
-        } else if *c1 > 0 && *c1 < 3 {
-            *c1 += 1;
+        let bin = a.decision(&mut ctx[base + c1]);
+        gt1 |= bin << k;
+        // Zero for good after the first flag set, else counting up to three.
+        c1 = if bin != 0 || c1 == 0 {
+            0
+        } else {
+            (c1 + 1).min(3)
+        };
+    }
+    b.all_ones = gt1 == 0;
+    // Levels below are 1 + greater1 + greater2; those that may be larger still
+    // have a remainder: all past the eighth, and the others flagged greater
+    // than they have flags to say so.
+    let mut escapes = gt1 | 0xff00;
+    let mut gt2 = 0;
+    if gt1 != 0 {
+        let first = gt1 & gt1.wrapping_neg();
+        if a.decision(&mut ctx[off::GT2 + ctx_set + 4 * usize::from(b.chroma)]) != 0 {
+            gt2 = first;
+        } else {
+            escapes ^= first;
         }
     }
-    let sign_hidden = i32::from(sig[0]) - i32::from(sig[num - 1]) > 3 && !d.tq_bypass;
-    let mut gt2 = false;
-    if last_gt1 != usize::MAX {
-        let ctx = off::GT2 + ctx_set + if c_idx > 0 { 4 } else { 0 };
-        gt2 = d.cab.decision(ctx) != 0;
-    }
-    let hide = d.pps.sign_data_hiding && sign_hidden;
+    let hide = b.hides_signs && sig[0] - sig[(num - 1) & 15] > 3;
     // The sign flags come as one run of bypass bins, `sig[0]`'s first, with
     // the hidden one (the lowest position) simply absent from the end.
     let coded_signs = num - usize::from(hide);
-    let signs = d.cab.bypass_bits(coded_signs as u32);
-    let mut rice = if d.sps.persistent_rice {
-        (d.stat_coeff[sb_type] / 4) as u32
-    } else {
-        0
-    };
-    let mut first_rem = true;
-    let mut sum_abs = 0i64;
-    let pos_scan = sub_scan(scan_idx);
-    let n = 1usize << log2_size;
-    for (k, &m) in sig.iter().enumerate() {
-        let m = m as usize & 15;
-        let base_level = 1 + i32::from((gt1 >> k) & 1 != 0) + i32::from(k == last_gt1 && gt2);
-        let threshold = if k < 8 {
-            if k == last_gt1 { 3 } else { 2 }
-        } else {
-            1
-        };
-        let mut level = base_level as i64;
-        if base_level == threshold {
-            let rem = read_remaining(d, rice)?;
-            if first_rem && d.sps.persistent_rice {
-                update_stat(d, sb_type, rem);
+    let signs = a.bypass_bits(coded_signs as u32) << ((16 - coded_signs) & 31);
+    let mut rice = b.stat_coeff.as_ref().map_or(0, |s| (**s / 4) as u32);
+    let mut stat = b.stat_coeff.as_deref_mut();
+    let mut sum = 0i64;
+    let raster = &SUB_RASTER[b.scan_idx];
+    let corner = ((ys << b.log2_size) + xs) << 2;
+    for (k, &m) in sig.iter().enumerate().take(num) {
+        let mut level = i64::from(1 + ((gt1 >> k) & 1) + ((gt2 >> k) & 1));
+        if (escapes >> k) & 1 != 0 {
+            let rem = read_remaining(a, rice)?;
+            if let Some(s) = stat.take() {
+                update_stat(s, rem);
             }
-            first_rem = false;
-            level += rem as i64;
+            level += i64::from(rem);
             if level > 3i64 << rice {
                 rice = (rice + 1).min(4);
             }
-        } else if level > 3i64 << rice {
-            rice = (rice + 1).min(4);
         }
-        sum_abs += level;
-        let mut v = level;
-        if k < coded_signs && (signs >> (coded_signs - 1 - k)) & 1 != 0 {
-            v = -v;
+        sum += level;
+        let mut negative = (signs >> (15 - k)) & 1 != 0;
+        if hide && k == num - 1 {
+            negative = sum & 1 != 0;
         }
-        if hide && k == num - 1 && sum_abs % 2 == 1 {
-            v = -v;
-        }
-        let xc = xs * 4 + pos_scan[m][0] as usize;
-        let yc = ys * 4 + pos_scan[m][1] as usize;
-        d.coeffs[yc * n + xc] = v.clamp(-32768, 32767) as i32;
-        let (rows, cols) = d.coeff_bounds;
-        d.coeff_bounds = (rows.max(yc + 1), cols.max(xc + 1));
+        let level = if negative { -level } else { level }.clamp(-32768, 32767) as i32;
+        let r = usize::from(raster[usize::from(m & 15)]);
+        let at = corner + ((r >> 2) << b.log2_size) + (r & 3);
+        b.coeffs[at & 1023] = match &b.scale {
+            Some(s) => s.apply(level, at),
+            None => level,
+        };
     }
     Ok(())
 }
 
+/// Decodes `coeff_abs_level_remaining` (clause 9.3.3.11).
+#[inline(always)]
+fn read_remaining(a: &mut Arith<'_>, rice: u32) -> Result<u32> {
+    let bins = a.peek();
+    let mut prefix = (!(bins << (32 - PEEK))).leading_zeros();
+    if prefix >= PEEK {
+        a.take(bins, PEEK);
+        prefix = PEEK;
+        while a.bypass() == 1 {
+            prefix += 1;
+            if prefix > MAX_PREFIX {
+                return Err(Error::InvalidData(
+                    "coeff_abs_level_remaining prefix too long",
+                ));
+            }
+        }
+    }
+    let (extra, head) = if prefix < 3 {
+        (0, prefix << rice)
+    } else {
+        (prefix - 3, ((1u32 << (prefix - 3)) + 2) << rice)
+    };
+    let (used, bits) = (prefix + 1, extra + rice);
+    let suffix = if used + bits <= PEEK {
+        // The whole code is among the bins already worked out.
+        a.take(bins, used + bits);
+        (bins >> (PEEK - used - bits)) & ((1 << bits) - 1)
+    } else {
+        if used <= PEEK {
+            a.take(bins, used);
+        }
+        a.bypass_bits(bits)
+    };
+    Ok(head.wrapping_add(suffix))
+}
+
 /// Applies the `StatCoeff` update of clause 9.3.3.11.
-fn update_stat(d: &mut Dec<'_>, sb_type: usize, rem: u32) {
-    let s = d.stat_coeff[sb_type];
-    if rem as i64 >= 3i64 << (s / 4) {
-        d.stat_coeff[sb_type] = s + 1;
-    } else if (2 * rem as i64) < (1i64 << (s / 4)) && s > 0 {
-        d.stat_coeff[sb_type] = s - 1;
+fn update_stat(stat: &mut i32, rem: u32) {
+    let (s, rem) = (*stat, i64::from(rem));
+    if rem >= 3i64 << (s / 4) {
+        *stat = s + 1;
+    } else if 2 * rem < (1i64 << (s / 4)) && s > 0 {
+        *stat = s - 1;
     }
 }

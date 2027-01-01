@@ -1,14 +1,8 @@
-//! The CABAC arithmetic decoding engine (clause 9.3.4.3).
-//!
-//! `ivlOffset` is kept scaled by `1 << 7` in `value`, with up to seven not yet
-//! consumed stream bits buffered beneath it, so that the engine fetches a
-//! byte at a time and renormalises with a single shift instead of a bit loop.
-//! Every comparison the specification makes on `ivlOffset` is made here on
-//! `value` against `ivlCurrRange << 7`, which is the same comparison because
-//! the buffered bits are always below the scaled range's resolution.
+//! CABAC decoding of a slice segment: the arithmetic decoder together with the
+//! context variables, and the raw samples PCM coding puts between its bins.
 
+use super::arith::Arith;
 use super::ctx::{INIT_VALUES, NUM_CTX};
-use super::tables::{NEXT_CTX, RANGE_TAB_LPS};
 use crate::hevc::error::{Error, Result};
 
 /// Number of zero bytes the engine may synthesise past the end of a substream.
@@ -23,15 +17,10 @@ const OVERREAD_SLACK: usize = 16;
 #[derive(Clone)]
 pub struct Cabac<'a> {
     data: &'a [u8],
-    /// Index of the next byte the arithmetic decoder will fetch.
-    next: usize,
     /// Bit cursor for raw (PCM) reads, counted from the first bit of `data`.
     pos: usize,
-    range: u32,
-    /// `ivlOffset << 7`, plus the buffered bits below bit 7.
-    value: u32,
-    /// Minus one minus the number of buffered bits; a refill is due at zero.
-    bits_needed: i32,
+    /// The arithmetic decoder.
+    pub arith: Arith<'a>,
     /// `pStateIdx << 1 | valMps` for every context variable.
     pub ctx: [u8; NUM_CTX],
 }
@@ -60,14 +49,10 @@ impl<'a> Cabac<'a> {
     pub fn new(data: &'a [u8], byte_off: usize, qp: i32) -> Result<Cabac<'a>> {
         let mut c = Cabac {
             data,
-            next: byte_off,
             pos: byte_off * 8,
-            range: 510,
-            value: 0,
-            bits_needed: -8,
-            ctx: [0; NUM_CTX],
+            arith: Arith::new(data, byte_off),
+            ctx: initial_contexts(qp),
         };
-        c.init_contexts(qp);
         c.init_engine()?;
         Ok(c)
     }
@@ -80,13 +65,8 @@ impl<'a> Cabac<'a> {
     /// Restarts the arithmetic decoder at the current byte position (9.3.2.5).
     pub fn init_engine(&mut self) -> Result<()> {
         self.pos = (self.pos + 7) & !7;
-        self.next = self.pos >> 3;
-        self.range = 510;
-        let hi = self.fetch();
-        let lo = self.fetch();
-        self.value = (hi << 8) | lo;
-        self.bits_needed = -8;
-        if self.value >> 7 >= 510 {
+        self.arith = Arith::new(self.data, self.pos >> 3);
+        if self.arith.offset() >= 510 {
             return Err(Error::InvalidData("CABAC ivlOffset is 510 or 511"));
         }
         self.check_overread()
@@ -103,98 +83,34 @@ impl<'a> Cabac<'a> {
     /// `DecodeTerminate` consumes no bit when it returns 1 and the last bit it
     /// shifted in is the stop bit, so this is where the next substream starts.
     pub fn aligned_pos(&self) -> usize {
-        (self.bit_pos() + 7) >> 3
-    }
-
-    /// The bit position the specification's nine-bit `ivlOffset` has reached.
-    #[inline]
-    fn bit_pos(&self) -> usize {
-        // `-bits_needed - 1` bits are fetched but not yet part of ivlOffset.
-        self.next * 8 - (-self.bits_needed - 1) as usize
+        self.arith.bit_pos().div_ceil(8)
     }
 
     /// Fails once the engine has run more than the permitted slack past the end.
     #[inline]
     fn check_overread(&self) -> Result<()> {
-        if self.next > self.data.len() + OVERREAD_SLACK {
+        if self.aligned_pos() > self.data.len() + OVERREAD_SLACK {
             return Err(Error::Truncated);
         }
         Ok(())
     }
 
-    /// Next stream byte, or zero past the end; `check_overread` bounds the latter.
-    #[inline(always)]
-    fn fetch(&mut self) -> u32 {
-        let b = self.data.get(self.next).copied().unwrap_or(0);
-        self.next += 1;
-        u32::from(b)
-    }
-
-    /// Shifts one bit into `value`, refilling when the buffer runs dry.
-    #[inline(always)]
-    fn shift_one(&mut self) {
-        self.value <<= 1;
-        self.bits_needed += 1;
-        if self.bits_needed == 0 {
-            self.bits_needed = -8;
-            self.value |= self.fetch();
-        }
-    }
-
     /// `DecodeDecision`: decodes one bin with context variable `ctx_idx`.
-    ///
-    /// Whether the bin is the most or the least probable symbol is as good as
-    /// random to a branch predictor, so both outcomes are computed and the
-    /// right one selected with a mask, and the renormalisation (no shift, one
-    /// shift, or up to six after the least probable symbol) is one shift by a
-    /// count worked out from the new range.
     #[inline(always)]
     pub fn decision(&mut self, ctx_idx: usize) -> u32 {
-        let s = self.ctx[ctx_idx];
-        let state = usize::from((s >> 1) & 63);
-        let lps = u32::from(RANGE_TAB_LPS[state][((self.range >> 6) & 3) as usize]);
-        let mps_range = self.range - lps;
-        let scaled = mps_range << 7;
-        let is_lps = u32::from(self.value >= scaled);
-        let mask = is_lps.wrapping_neg();
-        self.value -= scaled & mask;
-        let range = mps_range ^ ((mps_range ^ lps) & mask);
-        self.ctx[ctx_idx] = NEXT_CTX[((is_lps as usize) << 7) | usize::from(s & 127)];
-        // The range is never zero: `| 1` tells the compiler so, and changes no
-        // count. It ends at 256 or more: no shift or one after the most
-        // probable symbol, at least one after the least.
-        let shift = (range | 1).leading_zeros() - 23;
-        self.range = range << shift;
-        self.value <<= shift;
-        self.bits_needed += shift as i32;
-        if self.bits_needed >= 0 {
-            let b = self.fetch();
-            self.value |= b << self.bits_needed;
-            self.bits_needed -= 8;
-        }
-        u32::from(s & 1) ^ is_lps
+        self.arith.decision(&mut self.ctx[ctx_idx])
     }
 
     /// `DecodeBypass`: decodes one bin with the equiprobable model.
     #[inline(always)]
     pub fn bypass(&mut self) -> u32 {
-        self.shift_one();
-        let scaled = self.range << 7;
-        // Bypass bins are equiprobable, so a branch here mispredicts half the
-        // time; a mask does the conditional subtraction instead.
-        let bit = u32::from(self.value >= scaled);
-        self.value -= scaled & bit.wrapping_neg();
-        bit
+        self.arith.bypass()
     }
 
     /// Decodes `n` bypass bins as an unsigned integer, most significant first.
     #[inline]
     pub fn bypass_bits(&mut self, n: u32) -> u32 {
-        let mut v = 0u32;
-        for _ in 0..n {
-            v = (v << 1) | self.bypass();
-        }
-        v
+        self.arith.bypass_bits(n)
     }
 
     /// `DecodeTerminate`: decodes `end_of_slice_segment_flag` and `pcm_flag`.
@@ -205,16 +121,7 @@ impl<'a> Cabac<'a> {
     #[inline]
     pub fn terminate(&mut self) -> Result<u32> {
         self.check_overread()?;
-        self.range -= 2;
-        let scaled = self.range << 7;
-        if self.value >= scaled {
-            return Ok(1);
-        }
-        if self.range < 256 {
-            self.range <<= 1;
-            self.shift_one();
-        }
-        Ok(0)
+        Ok(u32::from(self.arith.terminate()))
     }
 
     /// Aligns to the next byte boundary after `DecodeTerminate` returned 1.
@@ -242,7 +149,3 @@ impl<'a> Cabac<'a> {
         Ok(v)
     }
 }
-
-#[cfg(test)]
-#[path = "engine_reference.rs"]
-mod reference;

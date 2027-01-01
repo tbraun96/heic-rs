@@ -4,7 +4,7 @@ use super::refs::gather_refs;
 use super::state::Dec;
 use crate::hevc::error::Result;
 use crate::hevc::intra::{Refs, filter_refs, predict, smooths};
-use crate::hevc::transform::{inverse_transform_into, scale_within, transform_skip};
+use crate::hevc::transform::{inverse_transform_into, transform_skip};
 
 /// Predicts one transform block and adds its residual into the picture.
 ///
@@ -44,7 +44,7 @@ pub fn reconstruct(
     };
     predict(refs, mode, c_idx, bd, &mut d.pred, n);
     if has_resid {
-        residual(d, n, log2, c_idx, bd, ts);
+        residual(d, n, c_idx, bd, ts);
     }
     let max = (1i32 << bd) - 1;
     let plane = match c_idx {
@@ -105,7 +105,7 @@ fn write_rows<const W: usize>(
 
 /// Works out the residual of the block whose coefficients residual coding left
 /// in `d.coeffs` into `d.resid`, and clears the coefficients again.
-fn residual(d: &mut Dec<'_>, n: usize, log2: usize, c_idx: usize, bd: u8, ts: bool) {
+fn residual(d: &mut Dec<'_>, n: usize, c_idx: usize, bd: u8, ts: bool) {
     let count = n * n;
     if d.tq_bypass {
         // Residual samples are the coefficient levels themselves.
@@ -113,14 +113,7 @@ fn residual(d: &mut Dec<'_>, n: usize, log2: usize, c_idx: usize, bd: u8, ts: bo
         d.coeffs[..count].fill(0);
         return;
     }
-    let qp = if c_idx == 0 {
-        d.qp_luma()
-    } else {
-        d.qp_chroma(c_idx)
-    };
     let bounds = d.coeff_bounds;
-    let fac = d.factors(log2, c_idx, ts);
-    scale_within(&mut d.coeffs, n, qp, bd, fac, bounds);
     if ts {
         // The rotation can move coefficients out of the bounds.
         transform_skip(&mut d.coeffs, n, bd, d.sps.transform_skip_rotation);

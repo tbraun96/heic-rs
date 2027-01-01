@@ -8,7 +8,7 @@ pub use dct::{inverse_transform_into, transform_skip};
 mod dequant;
 #[cfg(feature = "bench")]
 pub use dequant::scale;
-pub use dequant::scale_within;
+pub use dequant::{Scale, scale_within};
 
 #[cfg(any(test, feature = "bench"))]
 mod extent;

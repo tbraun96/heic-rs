@@ -6,10 +6,11 @@
 //! which exercises the range table, both state transition tables,
 //! renormalisation, bypass coding and termination.
 
-use super::Cabac;
 use super::ctx::{INIT_VALUES, NUM_CTX};
 use super::encoder::Enc;
-use super::tables::{RANGE_TAB_LPS, TRANS_IDX_LPS, TRANS_IDX_MPS};
+use super::reference::Reference;
+use super::tables::{RANGE_TAB_LPS, RECIPROCAL, RECIPROCAL_SHIFT, TRANS_IDX_LPS, TRANS_IDX_MPS};
+use super::{Cabac, PEEK};
 use crate::hevc::error::Error;
 
 #[test]
@@ -84,32 +85,57 @@ fn engine_round_trips_random_bin_sequences() {
     }
 }
 
-/// The branch-free decision against the clause's branching one, on random
-/// bytes (any byte string is some bin sequence) and random contexts, with
-/// bypass bins in between: every bin, context variable and engine state agree.
+/// The engine against the clause's own decoder, on random bytes (any byte
+/// string is some bin sequence) and random contexts, with single bypass bins,
+/// runs of them and runs looked at before they are taken in between: every
+/// bin, context variable and register agree.
 #[test]
-fn decisions_match_the_branching_reference_on_any_stream() {
+fn bins_match_the_bitwise_reference_on_any_stream() {
     let mut rng = 0x9e37_79b9u32;
     let mut streams = 0;
     while streams < 400 {
         let data: Vec<u8> = (0..256).map(|_| xorshift(&mut rng) as u8).collect();
         let qp = (xorshift(&mut rng) % 52) as i32;
-        let (Ok(mut fast), Ok(mut slow)) = (Cabac::new(&data, 0, qp), Cabac::new(&data, 0, qp))
-        else {
+        let Ok(mut fast) = Cabac::new(&data, 0, qp) else {
             continue; // the first nine bits are 510 or 511
         };
+        let mut slow = Reference::new(&data, qp);
         streams += 1;
         for k in 0..1500 {
             let r = xorshift(&mut rng);
-            if r % 8 == 0 {
-                assert_eq!(fast.bypass(), slow.bypass(), "bypass bin {k}");
-            } else {
-                let ctx = (r >> 8) as usize % NUM_CTX;
-                let bin = fast.decision(ctx);
-                assert_eq!(bin, slow.decision_reference(ctx), "bin {k}, qp {qp}");
+            let n = (r >> 8) % 33;
+            let mut run = |n: u32| (0..n).fold(0u32, |v, _| (v << 1) | slow.bypass());
+            match r % 16 {
+                0 => assert_eq!(fast.bypass(), run(1), "bypass bin {k}"),
+                1 => assert_eq!(fast.bypass_bits(n), run(n), "bypass run {k}"),
+                2 => {
+                    let (n, bins) = (n.min(PEEK), fast.arith.peek());
+                    fast.arith.take(bins, n);
+                    assert_eq!(bins >> (PEEK - n), run(n), "peeked run {k}");
+                }
+                _ => {
+                    let ctx = (r >> 8) as usize % NUM_CTX;
+                    let bin = fast.decision(ctx);
+                    assert_eq!(bin, slow.decision(ctx), "bin {k}, qp {qp}");
+                }
             }
-            assert_eq!(fast.snapshot(), slow.snapshot(), "engine after bin {k}");
+            let a = &fast.arith;
+            let registers = (a.range(), a.offset(), a.bit_pos());
+            assert_eq!(registers, (slow.range, slow.offset, slow.pos), "bin {k}");
             assert_eq!(fast.ctx, slow.ctx, "contexts after bin {k}");
+        }
+    }
+}
+
+#[test]
+fn the_reciprocals_divide_exactly() {
+    for range in 256..=510u64 {
+        let by = u64::from(RECIPROCAL[range as usize - 256]);
+        // A quotient can only be wrong beside a multiple of the range.
+        for q in 0..=1u64 << PEEK {
+            for n in [q * range, (q * range).saturating_sub(1)] {
+                assert_eq!((n * by) >> RECIPROCAL_SHIFT, n / range, "{n} / {range}");
+            }
         }
     }
 }

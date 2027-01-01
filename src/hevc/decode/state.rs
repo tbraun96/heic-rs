@@ -65,7 +65,7 @@ pub struct Dec<'a> {
     pub cbf_cb: [[bool; 2]; 6],
     /// `cbf_cr[trafoDepth][tIdx]`.
     pub cbf_cr: [[bool; 2]; 6],
-    /// The coefficients of one transform block, at `y * n + x`.
+    /// The coefficients of one transform block, scaled, at `y * n + x`.
     ///
     /// All zero between transform blocks: residual coding writes only the
     /// non-zero ones, and reconstruction clears what it wrote.
@@ -77,8 +77,6 @@ pub struct Dec<'a> {
     pub resid: [i32; 1024],
     /// Prediction scratch buffer for one transform block.
     pub pred: [u16; 1024],
-    /// `coded_sub_block_flag` scratch for one transform block.
-    pub csbf: [u8; 64],
     /// True until the first quantization group after an entropy reset point.
     pub first_qg: bool,
     /// `StatCoeff[]` for persistent Rice parameter adaptation.

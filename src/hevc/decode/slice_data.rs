@@ -72,7 +72,6 @@ pub fn decode_slice<'a>(
         coeff_bounds: (0, 0),
         resid: [0; 1024],
         pred: [0; 1024],
-        csbf: [0; 64],
         first_qg: true,
         stat_coeff: [0; 4],
         sh: h,

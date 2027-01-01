@@ -1,7 +1,7 @@
 //! CABAC state transition and range tables (clause 9.3.4.3).
 
 /// `rangeTabLps[pStateIdx][qRangeIdx]`, Table 9-46.
-pub static RANGE_TAB_LPS: [[u8; 4]; 64] = [
+pub const RANGE_TAB_LPS: [[u8; 4]; 64] = [
     [128, 176, 208, 240],
     [128, 167, 197, 227],
     [128, 158, 187, 216],
@@ -67,6 +67,40 @@ pub static RANGE_TAB_LPS: [[u8; 4]; 64] = [
     [6, 7, 8, 9],
     [2, 2, 2, 2],
 ];
+
+/// [`RANGE_TAB_LPS`] flat, at `pStateIdx << 2 | qRangeIdx`, padded so that no
+/// index a byte can hold is out of bounds.
+pub static RANGE_LPS: [u8; 256] = range_lps();
+
+const fn range_lps() -> [u8; 256] {
+    let mut out = [0u8; 256];
+    let mut i = 0;
+    while i < 256 {
+        out[i] = RANGE_TAB_LPS[i >> 2][i & 3];
+        i += 1;
+    }
+    out
+}
+
+/// Fractional bits of [`RECIPROCAL`].
+pub const RECIPROCAL_SHIFT: u32 = 34;
+
+/// `1 / ivlCurrRange`, rounded up, at `ivlCurrRange - 256`.
+///
+/// `(n * RECIPROCAL[r - 256]) >> RECIPROCAL_SHIFT` is `n / r` exactly for every
+/// `n` below `1 << 25`: the rounding adds less than `n / (1 << 34)`, under
+/// `1 / 512`, and a quotient is at least `1 / 510` short of the next integer.
+pub static RECIPROCAL: [u32; 256] = reciprocals();
+
+const fn reciprocals() -> [u32; 256] {
+    let mut out = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        out[i] = ((1u64 << RECIPROCAL_SHIFT) / (256 + i as u64)) as u32 + 1;
+        i += 1;
+    }
+    out
+}
 
 /// The context variable after one decoded bin, at `lps << 7 | ctx`.
 ///
