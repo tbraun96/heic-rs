@@ -84,3 +84,12 @@ FIREFOX=/path/to/firefox node bench/browser/compare.mjs 5 chromium,webkit,firefo
 
 The [Bench workflow](../../.github/workflows/bench.yml) runs it on every pull request that changes
 the decoder, with the base branch as the other build, and states the result in the run's summary.
+
+`pixels.mjs` measures nothing: it asks whether a build gives the native decoder's pixels for every
+picture in every browser, also after the browser has compiled the decoder with its optimising
+compiler. CI runs it on the test pictures:
+
+```sh
+cargo run --release --example digest -- tests/fixtures/*.heic > expected.txt
+FIREFOX=/path/to/firefox node bench/browser/pixels.mjs wasm/pkg 10 chromium,webkit,firefox < expected.txt
+```

@@ -6,19 +6,15 @@
 // Every decoder keeps one worker, all see the same bytes, and they take turns on each picture in
 // a random order. Node decodes each picture first with every heic-rs side, and they must agree; a
 // browser in which the last side gives other pixels fails the run, and for the rest it is stated.
-// Firefox has to be a release of Mozilla's, named by the variable FIREFOX: Playwright's own build
-// ran WebAssembly ten times slower on macOS, for every decoder. The page reports over HTTP.
+// browsers.mjs says where the browsers come from.
 // Prints a table and one JSON line per browser and set.
-import { createServer } from 'node:http';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { join, dirname, extname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createRequire } from 'node:module';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { serveDecoders } from './browsers.mjs';
 import { digest } from './digest.mjs';
 import os from 'node:os';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const [roundsArg, browsersArg, ...rest] = process.argv.slice(2);
 const split = rest.indexOf('--');
 const rounds = Number(roundsArg);
@@ -28,75 +24,6 @@ const sides = new Map(pairs(rest.slice(0, split)));
 const sets = pairs(rest.slice(split + 1)).map(([name, dir]) => ({
   name, dir, files: readdirSync(dir).filter((f) => f.endsWith('.heic')).sort(),
 }));
-
-const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript',
-  '.wasm': 'application/wasm', '.heic': 'image/heic' };
-const fileFor = (path) => {
-  const [, area, name, ...tail] = decodeURIComponent(path).split('/');
-  const file = tail.join('/');
-  if (area === 'set') return join(sets.find((s) => s.name === name).dir, file);
-  if (area !== 'side') return join(root, 'bench/browser', /^(compare-page|digest)\.mjs$/.test(area) ? area : 'compare.html');
-  return /^(heic_rs_wasm|libheif-bundle)/.test(file) ? join(sides.get(name), file) : join(root, 'demo', file);
-};
-let job = null; // what the open page is asked to do, and who waits for its answer
-const server = createServer(async (req, res) => {
-  if (req.url === '/job') { res.end(JSON.stringify(job.ask)); return; }
-  if (req.url === '/result') {
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    res.end();
-    const { error, ...answer } = JSON.parse(body);
-    if (error) job.reject(new Error(error)); else job.resolve(answer);
-    return;
-  }
-  try {
-    const file = fileFor(new URL(req.url, 'http://x').pathname);
-    const body = readFileSync(file);
-    // Isolated from other origins, a page gets a clock finer than a millisecond.
-    res.writeHead(200, { 'content-type': types[extname(file)], 'cross-origin-opener-policy': 'same-origin',
-      'cross-origin-embedder-policy': 'require-corp', 'cross-origin-resource-policy': 'same-origin' });
-    res.end(body);
-  } catch {
-    res.writeHead(404).end();
-  }
-}).listen(0, '127.0.0.1');
-await new Promise((r) => server.once('listening', r));
-const origin = `http://127.0.0.1:${server.address().port}`;
-
-// Opens `url` in an engine; gives the engine's name and version, and how to close it.
-const playwright = createRequire(join(root, 'demo/package.json'))('playwright');
-async function open(engine, url) {
-  if (engine !== 'firefox') {
-    const browser = await playwright[engine].launch();
-    await (await browser.newPage()).goto(url);
-    return { title: `${engine} ${browser.version()}`, close: () => browser.close() };
-  }
-  const firefox = process.env.FIREFOX;
-  if (!firefox) throw new Error('FIREFOX must name a Firefox executable');
-  const version = execFileSync(firefox, ['--version'], { encoding: 'utf8' }).trim().split(' ').at(-1);
-  const profile = mkdtempSync(join(os.tmpdir(), 'heic-rs-firefox-'));
-  const child = spawn(firefox, ['--headless', '--no-remote', '--profile', profile, url],
-    { stdio: 'ignore' });
-  child.on('error', (e) => job.reject(e));
-  return { title: `firefox ${version}`, close: async () => {
-    child.kill();
-    await new Promise((r) => (child.exitCode ?? child.signalCode) === null ? child.once('exit', r) : r());
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
-  } };
-}
-
-// One set in one engine; compare-page.mjs says what comes back.
-async function measure(engine, ask) {
-  const answer = new Promise((resolve, reject) => { job = { ask, resolve, reject }; });
-  const late = setTimeout(() => job.reject(new Error(`${engine} gave no answer`)), 30 * 60_000);
-  const { title, close } = await open(engine, `${origin}/`);
-  try {
-    return { title, ...(await answer) };
-  } finally {
-    clearTimeout(late);
-    await close();
-  }
-}
 
 // The pixels every picture must have, from each heic-rs side in Node, which have to agree.
 const names = [...sides.keys()];
@@ -115,6 +42,7 @@ for (const set of sets) {
   });
 }
 
+const { measure, close } = await serveDecoders(sides, new Map(sets.map((s) => [s.name, s.dir])));
 const median = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 const last = names.at(-1);
@@ -147,5 +75,5 @@ for (const w of wrongs) {
 if (wrongs.length === 0) console.log('Every heic-rs decode gave the right pixels in every browser.');
 console.log();
 for (const r of records) console.log(JSON.stringify(r));
-server.close();
+close();
 if (wrongs.some((w) => w.side === last)) process.exitCode = 1;
