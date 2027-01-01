@@ -123,7 +123,32 @@ fn encode(img: &crate::corpus::Rgb, lossless: bool, quality: u8, preset: &CStr) 
     out
 }
 
+/// The versions of libheif and of its HEVC encoder, as the libraries give them.
+fn version() -> &'static str {
+    // SAFETY: both functions return static C strings, and the descriptor is valid when counted.
+    let (libheif, encoder) = unsafe {
+        lh::heif_init(ptr::null_mut());
+        let mut descriptor = ptr::null();
+        let found = lh::heif_get_encoder_descriptors(
+            lh::heif_compression_format_heif_compression_HEVC,
+            c"x265".as_ptr(),
+            &mut descriptor,
+            1,
+        );
+        assert_eq!(found, 1, "libheif has no x265 plugin");
+        (
+            CStr::from_ptr(lh::heif_get_version()).to_string_lossy(),
+            CStr::from_ptr(lh::heif_encoder_descriptor_get_name(descriptor)).to_string_lossy(),
+        )
+    };
+    let x265 = encoder
+        .rsplit_once('(')
+        .map_or(&*encoder, |(_, version)| version.trim_end_matches(')'));
+    format!("{libheif} / {x265}").leak()
+}
+
 pub fn encoders(quality: u8) -> Vec<Enc> {
+    let version = version();
     let mut v = Vec::new();
     for (preset, label) in [
         (c"slow", "slow (libheif's default)"),
@@ -131,7 +156,7 @@ pub fn encoders(quality: u8) -> Vec<Enc> {
     ] {
         v.push(Enc {
             name: "libheif + x265",
-            version: "1.23.7 / 4.4",
+            version,
             mode: Mode::Lossless,
             config: format!("lossless 4:4:4, matrix 0, preset {label}"),
             output: Output::Heic,
@@ -139,7 +164,7 @@ pub fn encoders(quality: u8) -> Vec<Enc> {
         });
         v.push(Enc {
             name: "libheif + x265",
-            version: "1.23.7 / 4.4",
+            version,
             mode: Mode::Lossy,
             config: format!("4:2:0 q{quality}, preset {label}"),
             output: Output::Heic,

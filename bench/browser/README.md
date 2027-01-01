@@ -2,8 +2,8 @@
 
 Does heic-rs compiled to WebAssembly beat what web developers use today to decode HEIC in a
 browser? That is libheif compiled to wasm, and the most-downloaded package of it is
-[libheif-js](https://www.npmjs.com/package/libheif-js) (5,360,107 downloads in the week of
-2026-11-22 to 2026-11-28; heic-decode's 4.2 M and heic-convert's 2.3 M wrap it, heic2any's 1.9 M
+[libheif-js](https://www.npmjs.com/package/libheif-js) (7,529,950 downloads in the week of
+2026-12-24 to 2026-12-30; heic-decode's 5.2 M and heic-convert's 2.6 M wrap it, heic2any's 2.1 M
 bundles its own older build). The pinned version, its integrity hash and the download count live
 in [`demo/competitor.json`](../../demo/competitor.json).
 
@@ -14,14 +14,14 @@ by `node bench/browser/summary.mjs`:
 
 | heic-rs build | Image | Package | Version | Weekly downloads | Cold (median) | Warm decode (median) | Payload (gzip) | Output | PSNR vs libheif-js |
 |---|---|---|---|---|---|---|---|---|---|
-| baseline | checker-1024.heic | libheif-js | 1.23.5 | 5,360,107 | 49.4 ms | 5.1 ms (n=9) | 1997 KB (697 KB) | 1024×1024 | identical |
-| baseline | checker-1024.heic | heic-rs | 0.1.5 | — | 22.9 ms | 6.3 ms (n=9) | 232 KB (91 KB) | 1024×1024 | (reference) |
-| baseline | photo-2048.heic | libheif-js | 1.23.5 | 5,360,107 | 87.7 ms | 35.5 ms (n=9) | 1997 KB (697 KB) | 2048×1536 | 51.8 dB |
-| baseline | photo-2048.heic | heic-rs | 0.1.5 | — | 62.3 ms | 36.0 ms (n=9) | 232 KB (91 KB) | 2048×1536 | (reference) |
-| simd | checker-1024.heic | libheif-js | 1.23.5 | 5,360,107 | 48.1 ms | 4.8 ms (n=9) | 1997 KB (697 KB) | 1024×1024 | identical |
-| simd | checker-1024.heic | heic-rs | 0.1.5 | — | 18.5 ms | 4.4 ms (n=9) | 278 KB (96 KB) | 1024×1024 | (reference) |
-| simd | photo-2048.heic | libheif-js | 1.23.5 | 5,360,107 | 88.1 ms | 34.7 ms (n=9) | 1997 KB (697 KB) | 2048×1536 | 51.8 dB |
-| simd | photo-2048.heic | heic-rs | 0.1.5 | — | 43.0 ms | 24.2 ms (n=9) | 278 KB (96 KB) | 2048×1536 | (reference) |
+| baseline | checker-1024.heic | libheif-js | 1.23.7 | 7,529,950 | 84.6 ms | 10.8 ms (n=9) | 1988 KB (702 KB) | 1024×1024 | identical |
+| baseline | checker-1024.heic | heic-rs | 0.2.2 | — | 46.6 ms | 8.9 ms (n=9) | 257 KB (99 KB) | 1024×1024 | (reference) |
+| baseline | photo-2048.heic | libheif-js | 1.23.7 | 7,529,950 | 163 ms | 68.2 ms (n=9) | 1988 KB (702 KB) | 2048×1536 | 51.8 dB |
+| baseline | photo-2048.heic | heic-rs | 0.2.2 | — | 100 ms | 46.2 ms (n=9) | 257 KB (99 KB) | 2048×1536 | (reference) |
+| simd | checker-1024.heic | libheif-js | 1.23.7 | 7,529,950 | 99.3 ms | 10.6 ms (n=9) | 1988 KB (702 KB) | 1024×1024 | identical |
+| simd | checker-1024.heic | heic-rs | 0.2.2 | — | 39.4 ms | 6.3 ms (n=9) | 293 KB (103 KB) | 1024×1024 | (reference) |
+| simd | photo-2048.heic | libheif-js | 1.23.7 | 7,529,950 | 168 ms | 69.0 ms (n=9) | 1988 KB (702 KB) | 2048×1536 | 51.8 dB |
+| simd | photo-2048.heic | heic-rs | 0.2.2 | — | 79.3 ms | 29.1 ms (n=9) | 293 KB (103 KB) | 2048×1536 | (reference) |
 
 - **Cold**: from `new Worker()` to the first decoded pixels: worker start, the decoder's download
   (served `Cache-Control: no-store`, so every cold run downloads and compiles it again),
@@ -32,11 +32,10 @@ by `node bench/browser/summary.mjs`:
 - **PSNR**: over RGB between the two decoders' outputs. Both decode checker-1024 to the same bytes.
 
 **Verdict.** With the `simd` build, the one the site serves, heic-rs is faster warm on both images
-(4.4 against 4.8 ms on the 1 MP image, 24.2 against 34.7 ms on the 12-tile one) and cold on both,
-with a payload a seventh the size. The `baseline` build, without wasm SIMD, is slower warm on both
-(6.3 against 5.1 ms, 36.0 against 35.5 ms) and is not what the site ships; it is here so the gain
-from SIMD is on the record. The small-image margin is about 8%: on another device the order may
-differ, which is what the live demo is for.
+(6.3 against 10.6 ms on the 1 MP image, 29.1 against 69.0 ms on the 12-tile one) and cold on both,
+with a payload a seventh the size. The `baseline` build, without wasm SIMD, is faster warm on both too
+(8.9 against 10.8 ms, 46.2 against 68.2 ms); the site does not ship it. Two more runs on other
+runners gave 2.3 and 2.5 times on the 12-tile image, where this one gives 2.4.
 
 ## Method
 
@@ -55,9 +54,8 @@ differ, which is what the live demo is for.
 
 ## Hardware
 
-Apple M3 Max (12 performance + 4 efficiency cores), 64 GB, macOS 27.2, Chromium 147.0.7727.15,
-rustc 1.100.0, wasm-bindgen 0.2.129, binaryen wasm-opt -O3. Mains power, nothing else heavy
-running (load average about 3).
+A GitHub runner (ubuntu-24.04, Intel Xeon 6975P-C, 4 threads, 16 GB), Chromium 147.0.7727.15, wasm-bindgen
+0.2.129, binaryen's wasm-opt -O3, in the [Measure workflow](../../.github/workflows/measure.yml).
 
 ## Re-running
 

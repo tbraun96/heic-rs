@@ -1,0 +1,20 @@
+# The decode benchmark: heic-rs against the other pure-Rust HEIC decoders, in one process. Its own
+# workspace, never published, never part of the library. `heic` is AGPL-3.0: it is only run.
+[package]
+name = "heic-rs-decode-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[workspace]
+
+[dependencies]
+heic-rs = { path = "../..", features = ["parallel"] }
+heic = { version = "=0.2.1", features = ["backend-rust", "parallel"] }
+heif-oxide = "=0.4.0"
+heic-decoder = "=0.1.1"
+heifer = "=1.12.1"
+
+[profile.release]
+debug = false

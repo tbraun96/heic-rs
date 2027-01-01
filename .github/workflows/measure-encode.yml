@@ -1,0 +1,50 @@
+# Measures the encoder tables (bench/encode/README.md, docs/BENCHMARKS.md) on one of GitHub's machines:
+# every encoder on the Kodak suite, lossless once and lossy at four qualities. It takes an hour or more
+# and changes nothing; the artifact is the results.jsonl to commit.
+name: Measure the encoders
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  encode:
+    name: every encoder
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+      - name: libheif with x265, for the context rows
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libheif-dev libheif-plugin-x265
+          dpkg-query -W 'libheif*' 'libx265*'
+      - name: Measure
+        shell: bash
+        env:
+          # jflib-plat defines its own _start on Linux; the linker keeps the first, the system's.
+          RUSTFLAGS: -C link-arg=-Wl,-z,muldefs
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          export MACHINE="a GitHub runner ($(lscpu | sed -n 's/^Model name: *//p' | head -1), $(nproc) threads, $PRETTY_NAME, rustc $(rustc --version | cut -d' ' -f2))"
+          OUT="$RUNNER_TEMP/results.jsonl" bench/encode/run.sh
+          # Every output must have been decoded, or its row would say nothing about exactness.
+          ! grep -m 3 '"decoded_by":"failed' "$RUNNER_TEMP/results.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: measured-encode
+          path: ${{ runner.temp }}/results.jsonl

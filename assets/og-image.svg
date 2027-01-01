@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="heic-rs: the pure-Rust HEIC / HEIF decoder and encoder, 4.28× faster than the heic crate on a 12-tile HEIC">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="heic-rs: the pure-Rust HEIC / HEIF decoder and encoder, 2.4× faster than libheif in the browser, on a 12-tile HEIC">
   <!-- The social card. assets/og-image.png is rendered from this file:
        rsvg-convert -w 1200 -h 630 assets/og-image.svg -o assets/og-image.png
-       The mark is assets/mark-ondark.svg; scripts/check-facts.py holds the speed-up to benches/results.json. -->
-  <title>heic-rs: the pure-Rust HEIC / HEIF decoder and encoder, 4.28× faster than the heic crate on a 12-tile HEIC</title>
+       The mark is assets/mark-ondark.svg; scripts/check-facts.py holds the speed-up to bench/browser/results.jsonl. -->
+  <title>heic-rs: the pure-Rust HEIC / HEIF decoder and encoder, 2.4× faster than libheif in the browser, on a 12-tile HEIC</title>
   <rect width="1200" height="630" fill="#0c0a18"/>
   <svg x="80" y="96" width="176" height="176" viewBox="0 0 64 64">
   <defs>
@@ -17,9 +17,9 @@
   <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
     <text x="296" y="215" font-size="108" font-weight="700" fill="#f1eefb">heic-rs</text>
     <rect x="906" y="146" width="214" height="56" rx="28" fill="none" stroke="#5FDC6B" stroke-width="2.5"/>
-    <text x="1013" y="183" font-size="26" font-weight="600" fill="#5FDC6B" text-anchor="middle">4.28× faster</text>
+    <text x="1013" y="183" font-size="26" font-weight="600" fill="#5FDC6B" text-anchor="middle">2.4× faster</text>
     <text x="80" y="362" font-size="42" font-weight="600" fill="#f1eefb">The pure-Rust HEIC / HEIF decoder and encoder</text>
-    <text x="80" y="420" font-size="30" fill="#b9b2cf">4.28× faster than the heic crate on a 12-tile HEIC</text>
+    <text x="80" y="420" font-size="30" fill="#b9b2cf">2.4× faster than libheif in the browser, on a 12-tile HEIC</text>
     <text x="80" y="470" font-size="30" fill="#b9b2cf">No C toolchain, no unsafe, no_std + alloc, wasm-ready</text>
     <text x="80" y="560" font-size="24" fill="#b9b2cf">MIT OR Apache-2.0 · heic-rs.avarok.net · github.com/tbraun96/heic-rs</text>
   </g>

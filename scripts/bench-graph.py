@@ -2,18 +2,15 @@
 """Draw the README's performance charts from benches/results.json.
 
 Every native number the README and docs/BENCHMARKS.md show lives in that one file. This script renders
-it as SVG -- once for a light ground and once for a dark one, because GitHub serves whichever the
-reader's theme asks for -- and, with --check-tables, asserts that the tables in docs/BENCHMARKS.md
-still say what the JSON says. A chart that disagrees with its table is worse than no chart, so the
-check is the point.
+it as SVG, once for a light ground and once for a dark one, because GitHub serves whichever the
+reader's theme asks for. scripts/bench-tables.py writes and checks the tables from the same file.
 
-    python3 scripts/bench-graph.py --write --check-tables
+    python3 scripts/bench-graph.py --write
 """
 
 import argparse
 import json
 import pathlib
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "benches" / "results.json"
@@ -90,58 +87,36 @@ def chart(title, note, rows, legend, t, label_key="label"):
     return "\n".join(o) + "\n"
 
 
+def decode_rows(rows):
+    """heic-rs beside whichever other decoder is fastest on that file."""
+    out = []
+    for r in rows:
+        ours = r["ms"]["heic-rs"]
+        name, best = min(((n, v) for n, v in r["ms"].items() if not n.startswith("heic-rs")), key=lambda p: p[1])
+        out.append(dict(label=r["file"].split(",")[0], sub=f'{r["pixels"]}  ·  against {name}', a=ours, b=best,
+                        badge=f"{best / ours:.2f}× faster" if best >= ours else f"{ours / best:.2f}× slower", badge_good=best >= ours))
+    return out
+
+
 def build(d, t):
-    dec = [dict(label=r["file"], sub=r["pixels"] + "  ·  " + px(r["mpx"]),
-                a=r["ours_ms"], b=r["theirs_ms"],
-                badge=(f'{r["theirs_ms"]/r["ours_ms"]:.2f}× faster'
-                       if r["theirs_ms"] >= r["ours_ms"]
-                       else f'{r["ours_ms"]/r["theirs_ms"]:.2f}× slower'),
-                badge_good=r["theirs_ms"] >= r["ours_ms"]) for r in d["decode"]]
-    par = [dict(label=r["file"], sub=f'{r["tiles"]} tile' + ("s" if r["tiles"] != 1 else ""),
-                a=r["pooled_ms"], b=r["serial_ms"],
-                badge=f'{r["serial_ms"]/r["pooled_ms"]:.1f}×', badge_good=True)
-           for r in d["parallel"]]
+    legend = [("heic-rs", "ours"), ("fastest other", "theirs")]
+    x86, arm64 = [*d["decode"], d["ride"]], [*d["decode_arm64"], d["ride_arm64"]]
     col = [dict(label=r["case"], sub="fused upsample + fixed-point matrix",
                 a=r["after_ms"], b=r["before_ms"],
                 badge=f'{r["before_ms"]/r["after_ms"]:.1f}×', badge_good=True)
            for r in d["color"]]
     return {
-        "bench-decode": chart("Decode: whole file in, RGB8 out", d["method"], dec,
-                              [("heic-rs", "ours"), ("heic (AGPL-3.0)", "theirs")], t),
-        "bench-parallel": chart("What the thread pool bought", "DecodeOptions::threads = Some(1) "
-                                "against rayon's default pool. Bars are scaled per row.", par,
-                                [("pooled", "ours"), ("one thread", "theirs")], t),
+        "bench-decode": chart("Decode on x86-64: whole file in, RGB8 out", d["method"], decode_rows(x86), legend, t),
+        "bench-decode-arm64": chart("Decode on arm64: whole file in, RGB8 out", d["method"], decode_rows(arm64), legend, t),
         "bench-color": chart("Colour conversion, one thread", "YUV 4:2:0 to interleaved RGB, "
                              "before and after the fused fixed-point rewrite.", col,
                              [("after", "ours"), ("before", "theirs")], t),
     }
 
 
-TABLES = ROOT / "docs" / "BENCHMARKS.md"
-
-
-def check_tables(d, text):
-    """Every number in the JSON must appear in the benchmark tables."""
-    bad = []
-    for r in d["decode"]:
-        row = next((ln for ln in text.splitlines()
-                    if ln.startswith("| `" + r["file"] + "`")), None)
-        if row is None:
-            bad.append(f'{r["file"]}: no row in the decode table')
-            continue
-        for want in (ms(r["ours_ms"]).replace(" ms", ""), ms(r["theirs_ms"]).replace(" ms", "")):
-            if want not in row:
-                bad.append(f'{r["file"]}: table row does not say {want}')
-    for r in d["parallel"]:
-        if f'{r["serial_ms"]:.2f} ms' not in text and f'{r["serial_ms"]:.3f} ms' not in text:
-            bad.append(f'{r["file"]}: serial {r["serial_ms"]} ms missing from the tables')
-    return bad
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true", help="write assets/*.svg")
-    ap.add_argument("--check-tables", action="store_true")
     a = ap.parse_args()
     d = json.loads(DATA.read_text())
     n = 0
@@ -152,13 +127,6 @@ def main():
                 p.write_text(svg)
                 n += 1
             print(("wrote " if a.write else "would write ") + str(p.relative_to(ROOT)))
-    if a.check_tables:
-        bad = check_tables(d, TABLES.read_text())
-        for b in bad:
-            print("MISMATCH: " + b, file=sys.stderr)
-        if bad:
-            sys.exit(1)
-        print("docs/BENCHMARKS.md tables agree with benches/results.json")
     return n
 
 

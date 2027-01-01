@@ -10,9 +10,10 @@
 **The pure-Rust HEIC / HEIF image decoder and encoder.**
 
 No C toolchain. No `unsafe`. `no_std`-friendly, wasm-ready, MIT OR Apache-2.0 —
-and **4.28× faster** than the `heic` crate on a 2048×1536 image of twelve tiles.
+and in the browser **2.4× faster** than `libheif-js` on a 2048×1536 image of twelve tiles.
 <!-- encode-headline:start -->
-Encodes lossless HEIC **22.7× faster** than the fastest other pure-Rust encoder (heifer 1.9.0, Lossless, Fast) on the Kodak suite.
+Encodes lossy HEIC **2.5× as fast** as the next pure-Rust encoder at the same quality (heifer 1.12.1, Kodak suite);
+lossless, heifer is 1.8x faster than heic-rs, with files 31% smaller.
 <!-- encode-headline:end -->
 
 [![crates.io](https://img.shields.io/crates/v/heic-rs.svg?style=flat-square&color=1F7A2C)](https://crates.io/crates/heic-rs)
@@ -21,7 +22,7 @@ Encodes lossless HEIC **22.7× faster** than the fastest other pure-Rust encoder
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg?style=flat-square)](#license)
 [![MSRV](https://img.shields.io/badge/MSRV-1.85-6E6880.svg?style=flat-square)](#compatibility)
 [![reference suite](https://img.shields.io/badge/Apple%20decoder%20reference-suite%20passing-1F7A2C.svg?style=flat-square)](docs/COMPAT.md#the-reference-decode-suite)
-[![speed](https://img.shields.io/badge/decode-4.28%C3%97%20faster%20than%20heic%200.1.6-1F7A2C.svg?style=flat-square)](#benchmarks)
+[![speed](https://img.shields.io/badge/decode-2.4%C3%97%20faster%20than%20libheif--js-1F7A2C.svg?style=flat-square)](#benchmarks)
 [![unsafe](https://img.shields.io/badge/unsafe-forbidden-1F7A2C.svg?style=flat-square)](docs/DESIGN.md#why-pure-rust)
 [![no_std](https://img.shields.io/badge/no__std-%2B%20alloc-6E6880.svg?style=flat-square)](docs/DESIGN.md#no_std-and-wasm)
 
@@ -32,7 +33,7 @@ Encodes lossless HEIC **22.7× faster** than the fastest other pure-Rust encoder
 
 ---
 
-**Status.** Version 0.2.1, [on crates.io](https://crates.io/crates/heic-rs); API documentation on [docs.rs](https://docs.rs/heic-rs).
+**Status.** Version 0.2.2, [on crates.io](https://crates.io/crates/heic-rs); API documentation on [docs.rs](https://docs.rs/heic-rs).
 
 **What it is.** `heic-rs` reads the HEIC and HEIF files an iPhone or a Mac produces — the ISOBMFF
 container, the HEVC still-picture bitstream inside it, the grid of tiles a photograph is stored as,
@@ -42,9 +43,8 @@ Rust. There is no `libheif`, no `libde265`, no `cmake`, no `build.rs` that shell
 `unsafe` block anywhere in the chain.
 
 **Why it exists.** Decoding HEIC in Rust used to mean binding to the C library `libheif`, with its C
-toolchain and codec plugins, or using the one existing pure-Rust decoder. `heic-rs` is pure Rust with
-no C toolchain and no `unsafe`, under the ordinary Rust dual licence, MIT OR Apache-2.0, and it turned
-out not to cost any speed.
+toolchain and codec plugins. `heic-rs` is pure Rust with no C toolchain and no `unsafe`, under the
+ordinary Rust dual licence, MIT OR Apache-2.0, and compiled to WebAssembly it is faster than `libheif`.
 
 It was written for [**CertifiedCopy**](https://certified.sh), which makes a court-ready copy of a
 phone and has to show the photographs on it in a browser, and is released on its own because it is
@@ -54,7 +54,7 @@ useful on its own. It is a project of **[Avarok](https://avarok.net)**.
 
 ```toml
 [dependencies]
-heic-rs = "=0.2.1" # exact: no later version reaches you before you choose it
+heic-rs = "=0.2.2" # exact: no later version reaches you before you choose it
 ```
 
 ```rust
@@ -82,7 +82,7 @@ is one line; the call is `heic_rs::decode` with a `DecodeOptions` that names the
 ```diff
   [dependencies]
 - heic = "0.1"
-+ heic-rs = "=0.2.1"
++ heic-rs = "=0.2.2"
 ```
 
 ```rust
@@ -94,53 +94,53 @@ let image = decode(&bytes, &options)?; // image.data, image.width, image.height
 
 ## Benchmarks
 
-Measured on an Apple M3 Max against `heic` 0.1.6, the AGPL-3.0 decoder, on the same corpus with the
-same harness. Whole file in, RGB8 out. The [full method, the tables and the case we lose](docs/BENCHMARKS.md)
-are in the benchmarks page; nothing here is extrapolated.
+Measured on GitHub's runners, against the current version of every other package. The
+[full method, the tables and the cases we lose](docs/BENCHMARKS.md) are in the benchmarks page.
+
+**In the browser** heic-rs is faster than libheif-js, in Chromium, WebKit and Firefox. **Natively** no
+pure-Rust decoder is the fastest everywhere: against the fastest other one on each file, heic-rs is
+0.88 to 1.38 times as fast on arm64 and 0.74 to 1.19 times on x86-64.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-decode-arm64-dark.svg">
+  <img src="assets/bench-decode-arm64.svg" alt="Decode time on arm64, heic-rs against the fastest other pure-Rust decoder: flat-64 0.021 against 0.029 ms, gradient-512 1.22 against 1.08 ms, checker-1024 0.877 against 1.13 ms, photo-2048 4.46 against 5.41 ms, mountain bike clip 2.76 against 2.71 ms" width="100%">
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-decode-dark.svg">
-  <img src="assets/bench-decode.svg" alt="Decode time against the AGPL heic crate, whole file to RGB8: flat-64 0.023 against 0.025 ms (1.07x faster), gradient-512 1.42 against 2.30 ms (1.62x faster), checker-1024 2.60 against 4.94 ms (1.90x faster), photo-2048 1.77 against 7.58 ms (4.28x faster)" width="100%">
-</picture>
-
-A photograph is not one coded picture; it is a grid of 512×512 tiles, and the tiles are independent.
-`photo-2048.heic` is twelve of them, and decoding twelve at once is most of where the 4.28× comes
-from:
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-parallel-dark.svg">
-  <img src="assets/bench-parallel.svg" alt="Thread pool speed-up: flat-64 1.0x (1 tile), gradient-512 1.0x (1 tile), checker-1024 3.7x (4 tiles), photo-2048 9.3x (12 tiles)" width="100%">
+  <img src="assets/bench-decode.svg" alt="Decode time on x86-64, heic-rs against the fastest other pure-Rust decoder: flat-64 0.032 against 0.039 ms, gradient-512 2.30 against 1.70 ms, checker-1024 2.39 against 2.12 ms, photo-2048 13.68 against 11.90 ms, mountain bike clip 7.36 against 5.82 ms" width="100%">
 </picture>
 
 | Workload | heic-rs | Compared with | Result | Details |
 |---|---|---|---|---|
-| Decode `photo-2048.heic` (12 tiles) to RGB8, native | 1.77 ms | `heic` 0.1.6: 7.58 ms | 4.28× faster | [decode](docs/BENCHMARKS.md#against-the-heic-crate) |
-| Warm decode of the same file, Chromium, wasm (simd build) | 24.2 ms | libheif-js 1.23.5: 34.7 ms | faster, a seventh of the download | [browser](docs/BENCHMARKS.md#in-the-browser) |
-| Lossless encode, Kodak suite (24 images) | 127 ms | heifer 1.9.0 (Lossless, Fast): 2,881 ms | 22.7× faster | [encoding](docs/BENCHMARKS.md#encoding) |
-| Colour conversion, 2048×1536 to RGB8, one thread | 2.24 ms | the crate's previous kernel: 21.97 ms | 9.8× faster | [colour](docs/BENCHMARKS.md#colour-conversion) |
+| Warm decode of `photo-2048.heic` (12 tiles), Chromium, wasm (simd build) | 29.1 ms | libheif-js 1.23.7: 69.0 ms | 2.4× faster, a seventh of the download | [browser](docs/BENCHMARKS.md#in-the-browser) |
+| Lossy encode at matched quality, Kodak suite (24 images) | 495 ms | heifer 1.12.1 (4:2:0 q90, Fast): 1,245 ms | 2.5× faster | [encoding](docs/BENCHMARKS.md#encoding) |
+| Colour conversion, 2048×1536 to RGB8, one thread | 8.21 ms | the crate's first kernel: 60.88 ms | 7.4× faster | [colour](docs/BENCHMARKS.md#colour-conversion) |
 
 Every number comes from [`benches/results.json`](benches/results.json), [`bench/browser/results.jsonl`](bench/browser/results.jsonl)
 or [`bench/encode/results.jsonl`](bench/encode/results.jsonl); CI fails if a chart, table or sentence disagrees with them.
 
 ### How it compares
 
-| Crate | Language | Licence | unsafe | wasm | C toolchain needed | [dependencies](docs/DEPENDENCIES.md), all levels |
+| Crate | Language | Licence | unsafe in the crate | wasm | C toolchain needed | [dependencies](docs/DEPENDENCIES.md), all levels |
 |---|---|---|---|---|---|---:|
-| `heic-rs` | Rust | MIT OR Apache-2.0 | none (`#![forbid(unsafe_code)]`) | yes | no | 6 |
+| `heic-rs` | Rust | MIT OR Apache-2.0 | none | yes | no | 6 |
+| `heif-oxide` | Rust | MIT OR Apache-2.0 | none | not checked | no | 7 |
+| `heifer` | Rust | MIT OR Apache-2.0 | none | yes | no | 10 |
+| `heic-decoder` | Rust | MIT OR Apache-2.0 | none | not checked | no | 12 |
+| `heic` (imazen) | Rust | AGPL-3.0, or commercial | none | yes | no | 24 |
 | `libheif-rs` | Rust bindings to C `libheif` | LGPL-3.0 for the library, and in practice GPL-encumbered codec plugins | yes, FFI throughout | no | yes | 21, and the C library |
-| `heic` (imazen) | pure Rust | AGPL-3.0 | — | — | no | 11 |
 
 Notes on each alternative, and on browser support, are in [COMPAT.md](docs/COMPAT.md#alternatives).
 
 ## What this does not prove
 
-- **One machine, a small corpus.** The native numbers are from one Apple M3 Max, on four synthetic
-  HEICs encoded by Apple's `sips`. They are not a survey of real photo libraries or other CPUs.
-- **Most of the 4.28× is tiles.** Roughly a third of it is single-threaded; the rest is decoding
-  twelve tiles at once. On a single 64×64 tile the margin is 1.07×, and it is one file.
-- **The browser margin depends on the build.** The site's `simd` build is faster than libheif-js
-  warm and cold; the `baseline` build, without wasm SIMD, is slower warm on both images. On the
-  1 MP image the margin is about 8%, measured in Chromium.
+- **A small corpus.** Four synthetic HEICs and one clip of 90 photographs, all encoded by Apple's `sips`,
+  on two kinds of GitHub runner. They are not a survey of real photo libraries or other processors.
+- **Not the fastest pure-Rust decoder everywhere.** On x86-64, heifer and `heic` are faster on most of
+  these files, heifer by about a quarter on the photographs.
+- **The browser comparison is with libheif-js**, the most downloaded one; heifer, for one, also has a
+  WebAssembly build, which is not measured here.
 - **Fast is not smallest.** x265 at libheif's default preset makes smaller files; lossy is compared at matched PSNR.
 - **Close to Apple, not identical everywhere.** Output is bit exact against Apple's decoder only
   where chroma is constant; elsewhere the tests assert ≥45 dB RGB and ≥55 dB luma.
@@ -187,13 +187,12 @@ public API and the roadmap are in [docs/DESIGN.md](docs/DESIGN.md).
 
 **Is there a pure-Rust HEIC decoder?** Yes — this one. `heic-rs` implements the ISOBMFF/HEIF
 container and the HEVC still-picture decoder itself, in Rust, with `#![forbid(unsafe_code)]` at the
-crate root. There is one other pure-Rust decoder, `heic` by imazen, and it is AGPL-3.0; everything
-else is a binding to the C library `libheif`.
+crate root. There are others, among them `heic` by imazen (AGPL-3.0), `heifer`, `heif-oxide` and
+`heic-decoder`; the [benchmarks](docs/BENCHMARKS.md#against-the-other-pure-rust-decoders) measure all of them.
 
-**Is heic-rs faster than the heic crate?** On an Apple M3 Max, a 2048×1536 HEIC of twelve tiles decodes whole-file to RGB8
-in **1.77 ms** — 1777 megapixels a second — against 7.58 ms for the AGPL crate, 4.28x. On the
-smallest file, a single 64x64 tile, it is 0.023 against 0.025 ms, 1.07x: the margin is thin there,
-and both numbers are in [the table](docs/BENCHMARKS.md#against-the-heic-crate).
+**Is heic-rs faster than the heic crate?** On arm64 yes, 1.3 to 1.5 times on the files measured; on
+x86-64 it depends on the file, from 0.81 to 1.19 times. Both, and three more decoders, are in
+[the tables](docs/BENCHMARKS.md#against-the-other-pure-rust-decoders).
 
 **Can I decode HEIC in WebAssembly?** Yes: turn default features off. `wasm/` is the wrapper
 [heic-rs.avarok.net](https://heic-rs.avarok.net) uses to race heic-rs against libheif-js on your device.

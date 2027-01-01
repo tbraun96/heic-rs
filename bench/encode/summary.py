@@ -70,6 +70,12 @@ def fmt_ms(v):
     return f"{v:,.0f} ms" if v >= 100 else f"{v:.1f} ms"
 
 
+def against(row, base):
+    if row is base:
+        return "1.0x"
+    return f'{row["ms"] / base["ms"]:.1f}x slower' if row["ms"] >= base["ms"] else f'{base["ms"] / row["ms"]:.1f}x faster'
+
+
 def lossless_table(med, which):
     rows = aggregate(med, "lossless", None, which)
     base = ours(rows)
@@ -78,8 +84,7 @@ def lossless_table(med, which):
     for r in rows:
         lines.append(
             f'| {r["encoder"]} {r["version"]} | {r["config"]} | {fmt_ms(r["ms"])} | {r["mps"]:.1f} | '
-            f'{r["ms"] / base["ms"]:.1f}x slower |'.replace("| 1.0x slower |", "| 1.0x |") +
-            f' {r["bytes"] / 1e6:.2f} MB | {r["bytes"] / base["bytes"]:.3f} | {r["exact"]}/{r["images"]} |')
+            f'{against(r, base)} | {r["bytes"] / 1e6:.2f} MB | {r["bytes"] / base["bytes"]:.3f} | {r["exact"]}/{r["images"]} |')
     return "\n".join(lines)
 
 
@@ -89,44 +94,54 @@ def lossy_table(med, quality, which):
     lines = ["| Encoder | Configuration | Total time | vs heic-rs | Total size | Mean RGB PSNR |",
              "|---|---|---:|---:|---:|---:|"]
     for r in rows:
-        ratio = "1.0x" if r is base else f'{r["ms"] / base["ms"]:.1f}x slower' if r["ms"] >= base["ms"] else f'{base["ms"] / r["ms"]:.1f}x faster'
         psnr = "decode failed" if r["psnr"] is None else f'{r["psnr"]:.2f} dB'
-        lines.append(f'| {r["encoder"]} {r["version"]} | {r["config"]} | {fmt_ms(r["ms"])} | {ratio} | '
+        lines.append(f'| {r["encoder"]} {r["version"]} | {r["config"]} | {fmt_ms(r["ms"])} | {against(r, base)} | '
                      f'{r["bytes"] / 1e3:,.0f} KB | {psnr} |')
     return "\n".join(lines)
 
 
-def matched_table(med, qualities, anchor_q, which):
-    """At heic-rs's PSNR for `anchor_q`, each encoder's nearest quality point."""
+def matched(med, qualities, anchor_q, which):
+    """heic-rs at quality `anchor_q`, and each encoder at the quality that comes nearest to its PSNR."""
     points = collections.defaultdict(list)
     for q in qualities:
         for r in aggregate(med, "lossy", q, which):
             if "1 thread" not in r["config"] and r["psnr"] is not None:
                 family = re.sub(r"\bq(p)?\d+", lambda m: "qp" if m.group(1) else "q", r["config"])
-                points[(r["encoder"], r["version"], family)].append((q, r))
-    anchor = next(r for q, r in points[("heic-rs", next(r["version"] for r in aggregate(med, "lossy", anchor_q, which)
-                                                       if r["encoder"] == "heic-rs"), "q")] if q == anchor_q)
-    rows = []
-    for (enc, version, family), pts in points.items():
-        q, r = min(pts, key=lambda p: abs(p[1]["psnr"] - anchor["psnr"]))
-        rows.append((r["ms"], enc, version, r))
-    lines = [f"| Encoder | Setting | Mean RGB PSNR | Total size | Total time | vs heic-rs |", "|---|---|---:|---:|---:|---:|"]
-    for _, enc, version, r in sorted(rows, key=lambda t: t[0]):
-        ratio = "1.0x" if r is anchor else f'{r["ms"] / anchor["ms"]:.1f}x slower'
-        lines.append(f'| {enc} {version} | {r["config"]} | {r["psnr"]:.2f} dB | {r["bytes"] / 1e3:,.0f} KB | '
-                     f'{fmt_ms(r["ms"])} | {ratio} |')
+                points[(r["encoder"], family)].append((q, r))
+    anchor = next(r for q, r in points[("heic-rs", "q")] if q == anchor_q)
+    rows = [anchor if family == ("heic-rs", "q") else min((r for _, r in pts), key=lambda r: abs(r["psnr"] - anchor["psnr"]))
+            for family, pts in points.items()]
+    return anchor, sorted(rows, key=lambda r: r["ms"])
+
+
+def matched_table(med, qualities, anchor_q, which):
+    anchor, rows = matched(med, qualities, anchor_q, which)
+    lines = ["| Encoder | Setting | Mean RGB PSNR | Total size | Total time | vs heic-rs |", "|---|---|---:|---:|---:|---:|"]
+    for r in rows:
+        lines.append(f'| {r["encoder"]} {r["version"]} | {r["config"]} | {r["psnr"]:.2f} dB | {r["bytes"] / 1e3:,.0f} KB | '
+                     f'{fmt_ms(r["ms"])} | {against(r, anchor)} |')
     return "\n".join(lines)
 
 
-def headline(med):
-    """The fastest other pure-Rust encoder that compresses losslessly, against heic-rs."""
+def headline(med, qualities, anchor_q):
+    """Against the fastest other pure-Rust encoder: lossy at matched quality, and lossless."""
+    other = lambda r: r["encoder"] not in ("heic-rs", "libheif + x265")
+    anchor, rows = matched(med, qualities, anchor_q, "Kodak")
+    lossy = next(r for r in rows if other(r))
     rows = aggregate(med, "lossless", None, "Kodak")
     base = ours(rows)
-    others = [r for r in rows if r["encoder"] not in ("heic-rs", "libheif + x265") and r["exact"] == r["images"]
-              and "pcm" not in r["config"]]
-    best = min(others, key=lambda r: r["ms"])
-    return (f"Encodes lossless HEIC **{best['ms'] / base['ms']:.1f}× faster** than the fastest other pure-Rust "
-            f"encoder ({best['encoder']} {best['version']}, {best['config']}) on the Kodak suite.")
+    exact = next(r for r in rows if other(r) and r["exact"] == r["images"] and "pcm" not in r["config"])
+    size = exact["bytes"] / base["bytes"] - 1
+    return (f"Encodes lossy HEIC **{lossy['ms'] / anchor['ms']:.1f}× as fast** as the next pure-Rust encoder at the same "
+            f"quality ({lossy['encoder']} {lossy['version']}, Kodak suite);\nlossless, {exact['encoder']} is {against(exact, base)} "
+            f"than heic-rs, with files {abs(size):.0%} {'smaller' if size < 0 else 'larger'}.")
+
+
+def readme_row(med, anchor_q, qualities):
+    anchor, rows = matched(med, qualities, anchor_q, "Kodak")
+    best = next(r for r in rows if r["encoder"] not in ("heic-rs", "libheif + x265"))
+    return (f'| Lossy encode at matched quality, Kodak suite (24 images) | {fmt_ms(anchor["ms"])} | {best["encoder"]} {best["version"]} '
+            f'({best["config"]}): {fmt_ms(best["ms"])} | {best["ms"] / anchor["ms"]:.1f}× faster | [encoding](docs/BENCHMARKS.md#encoding) |')
 
 
 def blocks(rows, med):
@@ -137,11 +152,11 @@ def blocks(rows, med):
     lossy = "\n\n".join(f"Quality {q} (QP {round(51 * (100 - q) / 100)} for encoders that take a QP), Kodak suite:\n\n"
                         f"{lossy_table(med, q, 'Kodak')}" for q in qualities)
     anchor = 70
-    matched = (f"Lossy at matched quality, Kodak suite: for each encoder, the setting (of qualities "
+    lossy_matched = (f"Lossy at matched quality, Kodak suite: for each encoder, the setting (of qualities "
                f"{', '.join(map(str, qualities))}) whose PSNR is nearest heic-rs's at quality {anchor}:"
                f"\n\n{matched_table(med, qualities, anchor, 'Kodak')}")
-    summary = f"Lossless, Kodak suite (24 images):\n\n{lossless_table(med, 'Kodak')}\n\n{matched}"
-    return {"encode-headline": headline(med), "encode-summary": summary, "encode-lossless": lossless, "encode-lossy": f"{matched}\n\n{lossy}",
+    summary = f"Lossless, Kodak suite (24 images):\n\n{lossless_table(med, 'Kodak')}\n\n{lossy_matched}"
+    return {"row": readme_row(med, anchor, qualities), "encode-headline": headline(med, qualities, anchor), "encode-summary": summary, "encode-lossless": lossless, "encode-lossy": f"{lossy_matched}\n\n{lossy}",
             "encode-machine": f"Measured on {machine}, run {rows[0]['run']}."}
 
 
@@ -162,6 +177,8 @@ def main():
             if not pattern.search(new):
                 sys.exit(f"{path}: no {name} block")
             new = pattern.sub(lambda m: m.group(1) + b[name] + "\n" + m.group(2), new)
+        if path == ROOT / "README.md":
+            new = re.sub(r"^\| (Lossless|Lossy) encode.*$", lambda m: b["row"], new, flags=re.M)
         if new != text:
             stale.append(path)
             if mode == "--write":

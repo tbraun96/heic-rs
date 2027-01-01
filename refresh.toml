@@ -3,7 +3,7 @@
 
 contact = "contact@avarok.net"
 docsDirs = ["docs"]
-docsDescription = "The {name} documentation: the benchmarks against the {replaces.license} {replaces.name} crate, libheif in the browser and other pure-Rust encoders, with the method and the limits; the design; compatibility and the conformance suites; and the release announcement."
+docsDescription = "The {name} documentation: the benchmarks against libheif in the browser and the other pure-Rust decoders and encoders, with the method and the limits; the design; compatibility and the conformance suites; and the release announcement."
 homeCards = ["Correctness", "What this does not prove"]
 # The live hero and the in-browser speed demo (demo/addon.mjs); needs demo/prepare.sh first.
 addon = "demo/addon.mjs"
@@ -23,7 +23,7 @@ migration = [
   "# Cargo.toml: the dependency is one line",
   "[dependencies]",
   "- heic = \"0.1\"",
-  "+ heic-rs = \"=0.2.1\"",
+  "+ heic-rs = \"=0.2.2\"",
   "",
   "let options = DecodeOptions::default();",
   "let image = heic_rs::decode(&bytes, &options)?;",
@@ -54,8 +54,8 @@ title = "Warm decode in the browser, 2048×1536 HEIC, 12 tiles"
 caption = "Median of {runs} runs in {browser} on an {cpu}, each decoder in its own Web Worker, one at a time, in random order. Raw data is committed; the chart is generated from it."
 unit = "milliseconds, HEIC bytes to RGBA pixels, lower is better"
 rows = [
-  { match = "heic-rs", label = "heic-rs 0.1.5 · wasm", ours = true },
-  { match = "libheif-js", label = "libheif-js 1.23.5 · wasm", ours = false },
+  { match = "heic-rs", label = "heic-rs 0.2.2 · wasm", ours = true },
+  { match = "libheif-js", label = "libheif-js 1.23.7 · wasm", ours = false },
 ]
 
 [[nav]]

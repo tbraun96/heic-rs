@@ -25,7 +25,7 @@ pub fn score(img: &Rgb, bytes: &[u8], output: Output) -> Score {
         Err(e) => Score {
             exact: false,
             psnr: f64::NAN,
-            decoder: format!("failed: {e}"),
+            decoder: format!("failed: {e}").replace(['\n', '"'], " "),
         },
     }
 }
@@ -34,26 +34,14 @@ fn heic(bytes: &[u8]) -> Result<(Vec<u8>, String), String> {
     let opts = heic_rs::DecodeOptions::default().with_layout(heic_rs::PixelLayout::Rgb8);
     match heic_rs::decode(bytes, &opts) {
         Ok(i) => Ok((i.data, "heic-rs".into())),
-        Err(ours) => heif_dec(bytes).map_err(|e| format!("heic-rs: {ours}; heif-dec: {e}")),
+        Err(ours) => heifer(bytes).map_err(|e| format!("heic-rs: {ours}; heifer: {e}")),
     }
 }
 
-/// libheif's `heif-dec`, when heic-rs cannot read a file.
-fn heif_dec(bytes: &[u8]) -> Result<(Vec<u8>, String), String> {
-    let dir = std::env::temp_dir().join(format!("heic-rs-bench-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let (src, dst) = (dir.join("in.heic"), dir.join("out.png"));
-    std::fs::write(&src, bytes).map_err(|e| e.to_string())?;
-    let st = std::process::Command::new("heif-dec")
-        .arg(&src)
-        .arg(&dst)
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !st.status.success() {
-        return Err(String::from_utf8_lossy(&st.stderr).into_owned());
-    }
-    let rgb = crate::corpus::load(dst.to_str().unwrap_or_default());
-    Ok((rgb.data, "heif-dec".into()))
+/// heifer's decoder, for its own files that use tools heic-rs refuses.
+fn heifer(bytes: &[u8]) -> Result<(Vec<u8>, String), String> {
+    let image = heifer::decode_rgba8(bytes, &heifer::Options::new()).map_err(|e| e.to_string())?;
+    Ok((image.into_rgb8(), "heifer".into()))
 }
 
 fn annexb(bytes: &[u8], img: &Rgb, limited: bool) -> Result<(Vec<u8>, String), String> {

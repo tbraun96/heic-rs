@@ -18,7 +18,7 @@ pub fn encoders(qp: u8) -> Vec<Enc> {
     let mut v = Vec::new();
     v.push(Enc {
         name: "effectcraft-hevcenc",
-        version: "0.9.2",
+        version: crate::versions::pinned("effectcraft-hevcenc"),
         mode: Mode::Lossy,
         config: format!("constant qp{qp}"),
         output: Output::AnnexB,
@@ -51,7 +51,7 @@ pub fn encoders(qp: u8) -> Vec<Enc> {
     });
     v.push(Enc {
         name: "nanocodec",
-        version: "0.13.1",
+        version: crate::versions::pinned("nanocodec"),
         mode: Mode::Lossy,
         config: format!("qp{qp}"),
         output: Output::AnnexB,
@@ -85,7 +85,7 @@ pub fn encoders(qp: u8) -> Vec<Enc> {
     });
     v.push(Enc {
         name: "zvidlib-hevc-encoder",
-        version: "0.5.1015",
+        version: crate::versions::pinned("zvidlib-hevc-encoder"),
         mode: Mode::Lossy,
         config: format!("qp{qp}, RGBA in"),
         output: Output::AnnexBLimited,

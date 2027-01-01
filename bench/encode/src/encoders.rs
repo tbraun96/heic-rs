@@ -1,6 +1,7 @@
 //! Every encoder benchmarked, called through its documented API.
 
 use crate::corpus::Rgb;
+use crate::versions::{heic_rs_version, pinned};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -65,7 +66,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     let mut out = vec![
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossless,
             "lossless",
             Heic,
@@ -73,7 +74,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
         ),
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossless,
             "lossless, 1 thread",
             Heic,
@@ -81,7 +82,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
         ),
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossy,
             &format!("q{quality}"),
             Heic,
@@ -89,7 +90,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
         ),
         enc(
             "heic-rs",
-            HEIC_RS,
+            heic_rs_version(),
             Lossy,
             &format!("q{quality}, 1 thread"),
             Heic,
@@ -110,7 +111,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
         let cfg = format!("Lossless, {label}");
         out.push(enc(
             "heifer",
-            "1.9.0",
+            pinned("heifer"),
             Lossless,
             &cfg,
             Heic,
@@ -120,14 +121,21 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
             .with_format(heifer::EncodeFormat::Ycbcr420)
             .with_quality(quality);
         let cfg = format!("4:2:0 q{quality}, {label}");
-        out.push(enc("heifer", "1.9.0", Lossy, &cfg, Heic, heifer(lossy)));
+        out.push(enc(
+            "heifer",
+            pinned("heifer"),
+            Lossy,
+            &cfg,
+            Heic,
+            heifer(lossy),
+        ));
     }
     let mut c = hpvca::EncodeConfig::default();
     c.lossless = true;
     c.chroma = hpvca::ChromaFormat::Yuv444;
     out.push(enc(
         "hpvca",
-        "0.2.4",
+        pinned("hpvca"),
         Lossless,
         "lossless 4:4:4, Fast",
         Heic,
@@ -140,7 +148,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     c.chroma = hpvca::ChromaFormat::Yuv420;
     out.push(enc(
         "hpvca",
-        "0.2.4",
+        pinned("hpvca"),
         Lossy,
         &format!("4:2:0 q{quality}, Fast"),
         Heic,
@@ -150,7 +158,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     ));
     out.push(enc(
         "jflib-img-heif",
-        "0.2.2",
+        pinned("jflib-img-heif"),
         Lossless,
         "IOF_LOSSLESS",
         Heic,
@@ -158,7 +166,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     ));
     out.push(enc(
         "jflib-img-heif",
-        "0.2.2",
+        pinned("jflib-img-heif"),
         Lossy,
         &format!("4:2:0 q{quality}"),
         Heic,
@@ -166,7 +174,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     ));
     out.push(enc(
         "oxideav-heif",
-        "0.0.16",
+        pinned("oxideav-heif"),
         Lossless,
         "pcm (uncompressed)",
         Heic,
@@ -177,7 +185,7 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     ));
     out.push(enc(
         "oxideav-heif",
-        "0.0.16",
+        pinned("oxideav-heif"),
         Lossy,
         &format!("qp{qp}"),
         Heic,
@@ -193,9 +201,6 @@ pub fn all(quality: u8, qp: u8) -> Vec<Enc> {
     out.extend(crate::libheif::encoders(quality));
     out
 }
-
-/// The version under test: this checkout.
-pub const HEIC_RS: &str = "0.2.0";
 
 fn heifer(o: heifer::EncodeOptions) -> Run {
     Box::new(move |img, _| {
