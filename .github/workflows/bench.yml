@@ -1,7 +1,7 @@
 # The decoder as it is on the base branch against the one proposed, and against libheif-js, on one
 # machine in one run: in Chromium, WebKit and Firefox (bench/browser/compare.mjs), and natively on
 # x86-64 and arm64 (examples/throughput.rs). It reports; it fails only if the two heic-rs builds
-# give different pixels or a browser does not answer.
+# disagree, this one gives wrong pixels in a browser, or a browser does not answer.
 name: Bench
 
 on:

@@ -74,7 +74,8 @@ node bench/browser/summary.mjs
 ## One build against another
 
 `compare.mjs` puts any number of decoders side by side on directories of pictures, in Chromium,
-WebKit and Firefox, and fails if two heic-rs builds give different pixels:
+WebKit and Firefox. It decodes every picture in Node too, and states which build gave other pixels in
+which browser; the last build named must give none:
 
 ```sh
 FIREFOX=/path/to/firefox node bench/browser/compare.mjs 5 chromium,webkit,firefox \
