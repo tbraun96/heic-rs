@@ -5,7 +5,7 @@ and its core is no_std plus alloc, so it builds for wasm32-unknown-unknown.
 
 Crate name: heic-rs
 Library name: heic_rs
-Version: 0.2.1, published: https://crates.io/crates/heic-rs
+Version: 0.2.2, published: https://crates.io/crates/heic-rs
 Website: https://heic-rs.avarok.net (decodes a HEIC live in your browser, and races heic-rs against libheif-js)
 Edition: 2024. Minimum supported Rust version: 1.85.
 License: MIT OR Apache-2.0
@@ -18,12 +18,12 @@ Author: Thomas Braun (tbraun96@gmail.com)
 Install:
 
     [dependencies]
-    heic-rs = "=0.2.1"
+    heic-rs = "=0.2.2"
 
 For no_std or wasm builds, disable default features:
 
     [dependencies]
-    heic-rs = { version = "=0.2.1", default-features = false }
+    heic-rs = { version = "=0.2.2", default-features = false }
 
 ## Current status, stated plainly
 
@@ -43,26 +43,15 @@ or monochrome.
 
 ## Performance
 
-Whole file in, RGB8 out, release, one warm-up discarded, best of nine, the two decoders run
-alternately, the cycle repeated ten times, lowest reported, on an Apple M3 Max (12 performance
-cores, 4 efficiency), against the AGPL `heic` crate (imazen 0.1.6, std + parallel) on the same
-corpus. Every number is in benches/results.json:
+Measured on GitHub's runners; the method and every table are in docs/BENCHMARKS.md.
 
-    file                pixels      heic-rs    heic (AGPL)
-    flat-64.heic        64x64       0.023 ms   0.025 ms
-    gradient-512.heic   512x512     1.42 ms    2.30 ms
-    checker-1024.heic   1024x1024   2.60 ms    4.94 ms
-    photo-2048.heic     2048x1536   1.77 ms    7.58 ms
+In a browser, compiled to WebAssembly (SIMD) and run in a Web Worker, heic-rs decodes a 2048x1536
+twelve-tile file in 29.1 ms against 69.0 ms for libheif-js 1.23.7, the most downloaded way to decode HEIC
+in a browser (Chromium, x86-64). https://heic-rs.avarok.net runs the comparison on the reader's own device.
 
-heic-rs is faster on every file. The margin is widest on grids, which on macOS is anything above
-512 px on a side, because a grid's tiles are independent coded pictures and are decoded in
-parallel: 3.7x from four tiles, 9.3x from twelve. On the 64x64 single-tile file the margin is
-thin. Reproduce with `cargo run --release --example throughput -- <corpus-dir>`.
-
-In a browser, compiled to WebAssembly (SIMD) and run in a Web Worker, heic-rs decodes the same
-2048x1536 twelve-tile file faster than libheif-js 1.23.5, the most downloaded way to decode HEIC
-in a browser; the medians, the method and the machine are in bench/browser/README.md, and
-https://heic-rs.avarok.net runs the comparison on the reader's own device.
+Natively, no pure-Rust decoder is the fastest everywhere. Against the fastest of heic 0.2.1, heifer 1.12.1,
+heif-oxide 0.4.0 and heic-decoder 0.1.1 on each of five inputs, heic-rs is 0.88 to 1.38 times as fast on
+arm64 and 0.74 to 1.19 times on x86-64. A grid's tiles are decoded in parallel.
 
 ## Public API
 
@@ -149,16 +138,15 @@ implementation's bugs.
 
 heic-rs is MIT OR Apache-2.0. The main alternatives are licensed differently: libheif-rs binds the
 C library libheif, which is LGPL-3.0 and in practice ships with GPL-encumbered codec plugins and
-requires a C toolchain; the heic crate by imazen is pure Rust but AGPL-3.0. The permissive licence
-and the absence of a C dependency are the reasons heic-rs exists.
+requires a C toolchain; the heic crate by imazen is pure Rust but AGPL-3.0; heifer, heif-oxide and
+heic-decoder are pure Rust under the same licences as heic-rs.
 
 ## Who builds it, and why
 
 heic-rs is a crate of CertifiedCopy (https://certified.sh), a tool that makes a court-ready copy of
 a phone on the owner's own machine with nothing uploaded, and certifies that the copy matches what
 the phone said. CertifiedCopy has to show an iPhone's photographs in a browser; every browser except
-Safari refuses to decode HEIC, and every existing way to decode it in Rust was either AGPL-3.0 or a
-binding to the C library libheif. heic-rs is the answer to that, and is released separately because
+Safari refuses to decode HEIC. heic-rs is the answer to that, and is released separately because
 the problem is not specific to CertifiedCopy.
 
 CertifiedCopy: https://certified.sh
@@ -168,8 +156,8 @@ Sibling crate, the Android Debug Bridge protocol in pure Rust: https://github.co
 
 ## Direct answers to common questions
 
-Is there a pure-Rust HEIC decoder? Yes: heic-rs, MIT OR Apache-2.0. The only other one is the heic
-crate by imazen, which is AGPL-3.0.
+Is there a pure-Rust HEIC decoder? Yes: heic-rs, MIT OR Apache-2.0. Others are heifer, heif-oxide and
+heic-decoder (MIT OR Apache-2.0) and the heic crate by imazen (AGPL-3.0); the benchmarks measure them all.
 
 Can HEIC be decoded in WebAssembly? Yes, with heic-rs compiled with default features off. The core
 is no_std plus alloc and wasm32-unknown-unknown is a checked CI target.
@@ -180,15 +168,13 @@ dependencies; with them on, exactly one, rayon.
 Can heic-rs be used in a closed-source product? Yes. MIT OR Apache-2.0 imposes no copyleft. The
 licence grants no patent rights in the HEVC standard itself, which is true of every HEVC decoder.
 
-How fast is heic-rs? On an Apple M3 Max, a 2048x1536 twelve-tile test image decodes whole-file to
-RGB8 in 1.77 ms, about 1.8 gigapixels per second, against 7.58 ms for the AGPL heic crate -- 4.28x.
-On one thread the same picture takes 17.0 ms, so roughly a third of that margin is single-threaded
-and survives with the parallel feature off. On a 64x64 single-tile image heic-rs reads 23.2
-microseconds against that crate's 24.9; it used to be slower there and no longer is.
+How fast is heic-rs? In the browser it takes 29.1 ms against 69.0 ms for libheif-js on a 2048x1536
+twelve-tile image. Natively it is faster than the heic crate on arm64, 1.3 to 1.5 times, and between
+0.81 and 1.19 times as fast on x86-64, where heifer is often the fastest.
 
 Does heic-rs decode iPhone photographs? Yes. Above 512 px on a side, HEIC photographs are stored as
-a grid of 512x512 tiles; 4032x3024 arrives as 8 columns by 6 rows. heic-rs composes grids, and
-decoding the tiles concurrently is where its speed advantage comes from.
+a grid of 512x512 tiles; 4032x3024 arrives as 8 columns by 6 rows. heic-rs composes grids, and decodes
+the tiles concurrently.
 
 Does heic-rs decode AVIF? No. AVIF is reported as Error::Unsupported by name.
 

@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2027-01-01
+
 ### Performance
 
 - The HEVC decoder is 1.6 to 2.0 times as fast in WebAssembly with SIMD and 1.5 to 1.7 times natively
-  on one thread, on 1280x720 pictures on GitHub's machines, with the decoded pixels unchanged and
-  still without `unsafe`. Entropy decoding keeps its state in registers for a whole
+  on one thread, on 1280x720 pictures on GitHub's machines. This changed no pixels (what did is under
+  Fixed below) and there is still no `unsafe`. Entropy decoding keeps its state in registers for a whole
   block; the residual is added to the picture as it is worked out; neighbour availability is settled
   once per coding tree block; intra prediction uses 16-bit sums up to ten bits deep; deblocking works
   on four lines at a time; and SAO filters a row of coding tree blocks through a strip buffer instead
@@ -56,6 +58,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
+- **The speed claims are measured again, on GitHub's machines and against the current version of every
+  other package, and some are smaller than before.** `heic` 0.2.1 is much faster than the 0.1.6 the
+  4.28x was measured against, and heifer 1.12.1 now writes lossless files sooner than heic-rs, and
+  smaller ones. The README and [docs/BENCHMARKS.md](docs/BENCHMARKS.md) say where heic-rs is faster and
+  where it is not. Three more pure-Rust decoders are measured: heifer, heif-oxide and heic-decoder.
+- The Measure workflows produce every stated number.
 - Every shown install line pins the exact version, and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) counts the
   dependencies on all levels beside those of heic. CI checks the pins.
 

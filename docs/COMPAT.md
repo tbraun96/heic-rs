@@ -104,22 +104,21 @@ Not supported, and reported as `Error::Unsupported` with a message naming the re
 
 ## Alternatives
 
-| Crate | Language | Licence | unsafe | wasm | C toolchain needed |
-|---|---|---|---|---|---|
-| `heic-rs` | Rust | MIT OR Apache-2.0 | none (`#![forbid(unsafe_code)]`) | yes | no |
-| `libheif-rs` | Rust bindings to C `libheif` | LGPL-3.0 for the library, and in practice GPL-encumbered codec plugins | yes, FFI throughout | no | yes |
-| `heic` (imazen) | pure Rust | AGPL-3.0 | — | — | no |
-| Browser (`<img>`, `createImageBitmap`) | — | — | — | — | — |
+| Crate | Language | Licence | unsafe in the crate | C toolchain needed |
+|---|---|---|---|---|
+| `heic-rs` | Rust | MIT OR Apache-2.0 | none (`#![forbid(unsafe_code)]`) | no |
+| `heifer`, `heif-oxide`, `heic-decoder` | Rust | MIT OR Apache-2.0 | none | no |
+| `heic` (imazen) | Rust | AGPL-3.0, or commercial | none | no |
+| `libheif-rs` | Rust bindings to C `libheif` | LGPL-3.0 for the library, and in practice GPL-encumbered codec plugins | yes, FFI throughout | yes |
 
 Notes on that table:
 
 - `libheif-rs` wraps the C library `libheif`. The library itself is LGPL-3.0, and the HEVC codec
   plugins usually shipped alongside it (`libde265`, `x265`) carry their own stronger terms, so in
   practice a deployment built this way is GPL-encumbered. You also inherit a C build dependency.
-- `heic` by imazen is genuinely pure Rust and is licensed AGPL-3.0.
 - Browsers: as of writing, Safari decodes HEIC in `<img>` and `createImageBitmap`, while Chrome and
   Firefox do not. Browser support moves; check current data before relying on either answer.
 
-**The licence difference is the point.** There is no shortage of ways to decode HEIC. There is a
-shortage of permissively licensed ones that do not drag a C toolchain along. `heic-rs` is meant to be
-the permissive option.
+Which of the pure-Rust ones is fastest depends on the processor and the picture; they are measured side
+by side in [BENCHMARKS.md](BENCHMARKS.md#against-the-other-pure-rust-decoders). `heifer` also reads files
+that `heic-rs` refuses, such as those with the range-extension tools listed above, and AVIF.

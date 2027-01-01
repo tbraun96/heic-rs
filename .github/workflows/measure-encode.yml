@@ -5,8 +5,6 @@ name: Measure the encoders
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths: [".github/workflows/measure-encode.yml"]
 
 permissions:
   contents: read

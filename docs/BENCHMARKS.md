@@ -5,7 +5,7 @@ machine and the cases heic-rs loses. Native decode numbers come from
 [`benches/results.json`](../benches/results.json), browser numbers from
 [`bench/browser/results.jsonl`](../bench/browser/results.jsonl) and encoder numbers from
 [`bench/encode/results.jsonl`](../bench/encode/results.jsonl). CI fails if a table here or a sentence
-in the README stops agreeing with those files (`scripts/bench-graph.py --check-tables`,
+in the README stops agreeing with those files (`scripts/bench-tables.py --check`,
 `scripts/check-facts.py`, `bench/encode/summary.py --check`).
 
 ## Encoding
@@ -60,46 +60,57 @@ made at matched PSNR rather than at matched settings. heic-rs uses every core ev
 picture is coded as independent slices of 128 rows, and a large image as a grid of 512×512 tiles;
 the split depends only on the image size, so the output is the same on any number of threads.
 
-## Against the `heic` crate
+## Against the other pure-Rust decoders
 
-How `heic-rs` compares with the other pure-Rust decoder, measured rather than claimed.
+How `heic-rs` compares with four other decoders written in Rust, each in the version current at the time
+of measuring.
 
-**Method.** Whole file in, RGB8 out — open, walk the container, decode every tile, compose, convert
+**Method.** Whole file in, RGB8 out: open, walk the container, decode every tile, compose, convert
 colour. In the words `benches/results.json` records it in: "Whole file in, RGB8 out. One warm-up discarded, best of nine, decoders run alternately, the cycle repeated ten times, lowest reported."
-Running them alternately means whatever else the machine was doing hit both equally. The same corpus of four HEICs for both,
-generated from our own synthetic PNGs with `sips`. Our column comes from `examples/throughput.rs`,
-which takes a directory of HEICs, so the harness can be pointed at either decoder and the two
-columns are the same measurement.
+All of them run in one process ([`bench/native/`](../bench/native/src/main.rs)), so whatever else the
+machine was doing hit them equally. The four HEICs are made from our own synthetic PNGs with `sips`; the
+mountain bike clip is the live demo's, 90 pictures of a real ride, also encoded with `sips`. Every
+decoder runs on all threads, through its own shortest way to 8-bit RGB. heif-oxide also converts to
+sRGB, which it has no option to leave out.
 
-**Machine.** Apple M3 Max — 12 performance cores, 4 efficiency — macOS 27.0, 64 GB, `rustc 1.98.0`,
-`--release`. `heic-rs` on rayon's default pool, which is 16 threads here. The alternative is the
-`heic` crate by imazen 0.1.6 with `std` and its own `parallel` feature, which is the configuration
-its README recommends.
+<!-- bench-machine:start -->
+**Machines.** GitHub's runners, in [one run](https://github.com/tbraun96/heic-rs/actions/runs/53096272247) of the Measure workflow: x86-64 (AMD EPYC 7763 64-Core Processor, 4 threads, Ubuntu 26.04.1 LTS, rustc 1.101.0), and arm64 (Neoverse-V3, 4 threads, Ubuntu 24.04.5 LTS, rustc 1.101.0).
+<!-- bench-machine:end -->
 
-| file | pixels | `heic-rs` | `heic` (AGPL) | ratio | throughput |
-|---|---|---|---|---|---|
-| `flat-64.heic` | 64x64 | **0.023 ms** | 0.025 ms | 1.07x | 177 against 165 Mpx/s |
-| `gradient-512.heic` | 512x512 | **1.42 ms** | 2.30 ms | 1.62x | 185 against 114 Mpx/s |
-| `checker-1024.heic` | 1024x1024 | **2.60 ms** | 4.94 ms | 1.90x | 403 against 212 Mpx/s |
-| `photo-2048.heic` | 2048x1536 | **1.77 ms** | 7.58 ms | 4.28x | 1777 against 415 Mpx/s |
+<!-- bench-decode:start -->
+x86-64:
 
-Bold is the faster of the two.
+| file | pixels | `heic-rs` | `heic` 0.2.1 | `heif-oxide` 0.4.0 | `heic-decoder` 0.1.1 | `heifer` 1.12.1 | `heic-rs`, one thread |
+|---|---|---:|---:|---:|---:|---:|---:|
+| flat-64.heic | 64x64 | **0.032 ms** | 0.039 ms | 0.256 ms | 0.114 ms | 0.128 ms | 0.033 ms |
+| gradient-512.heic | 512x512 | 2.30 ms | 1.86 ms | 5.16 ms | 3.75 ms | **1.70 ms** | 2.31 ms |
+| checker-1024.heic | 1024x1024 | 2.39 ms | **2.12 ms** | 12.82 ms | 4.86 ms | 2.69 ms | 4.98 ms |
+| photo-2048.heic | 2048x1536 | 13.68 ms | 12.04 ms | 61.09 ms | 33.78 ms | **11.90 ms** | 30.83 ms |
+| mountain bike clip, median of 90 | 1280x720 | 7.36 ms | 7.14 ms | 30.38 ms | 15.26 ms | **5.82 ms** | 16.76 ms |
 
-**Where we win, and why.** Two separate things, and it is worth keeping them apart. On anything
-stored as a grid — which on macOS is anything above 512 px on a side, so every photograph — the tiles
-are independent coded pictures and we decode them at the same time; `photo-2048.heic` is twelve
-512x512 tiles. But the serial decoder is also faster now: that same picture takes 17.0 ms on one
-thread, against 23.8 ms before the entropy and reconstruction work, so roughly a third of the 4.28x
-is single-threaded and would survive with the `parallel` feature switched off.
+arm64:
 
-**The case we used to lose.** `flat-64.heic` is 64x64, a single coded picture, 4096 pixels: no grid
-to spread, and the colour pass is over in three microseconds, so the number is the serial codec and
-nothing else. It read 30 microseconds against 23 — a third slower — and that was the first item on
-the roadmap. It now reads **23.2 against 24.9**. What closed it was not one change: finding the last
-significant coefficient by table lookup instead of walking the scan backwards, bounding
-dequantisation by the extent of the coefficients that exist, gathering intra reference samples once
-per block instead of per sample, and not waking a thread pool for a picture too small to pay for it.
-The margin is thin and it is one file; it is reported here rather than rounded away.
+| file | pixels | `heic-rs` | `heic` 0.2.1 | `heif-oxide` 0.4.0 | `heic-decoder` 0.1.1 | `heifer` 1.12.1 | `heic-rs`, one thread |
+|---|---|---:|---:|---:|---:|---:|---:|
+| flat-64.heic | 64x64 | **0.021 ms** | 0.029 ms | 0.112 ms | 0.056 ms | 0.056 ms | 0.021 ms |
+| gradient-512.heic | 512x512 | 1.22 ms | 1.59 ms | 2.61 ms | 1.93 ms | **1.08 ms** | 1.23 ms |
+| checker-1024.heic | 1024x1024 | **0.877 ms** | 1.13 ms | 5.94 ms | 1.99 ms | 1.26 ms | 3.23 ms |
+| photo-2048.heic | 2048x1536 | **4.46 ms** | 5.79 ms | 27.56 ms | 13.68 ms | 5.41 ms | 17.12 ms |
+| mountain bike clip, median of 90 | 1280x720 | 2.76 ms | 4.14 ms | 15.27 ms | 5.95 ms | **2.71 ms** | 9.61 ms |
+<!-- bench-decode:end -->
+
+Bold is the fastest. `heic` is AGPL-3.0 or commercial; the others are MIT OR Apache-2.0.
+
+**No decoder is the fastest everywhere.** Against the fastest other decoder on each file, `heic-rs` is 0.88 to 1.38 times
+as fast on arm64 and 0.74 to 1.19 times on x86-64. On x86-64 it is the fastest only on the smallest
+file, and heifer decodes the photographs of the clip in about four fifths of the time. Against `heic`
+alone it is 1.3 to 1.5 times as fast on arm64, and 0.81 to 1.19 times on x86-64. One thing that differs
+there: `heic-rs` picks no code at run time, so it has what the compiler makes of its loops for the
+baseline instruction set of x86-64.
+
+**Compared with earlier versions of this page.** It said 4.28x on the twelve-tile picture. That was
+`heic-rs` 0.1.5 against `heic` 0.1.6 on an Apple M3 Max with 16 threads. `heic` has become much faster
+since, and these machines have four threads.
 
 ## In the browser
 
@@ -112,60 +123,52 @@ printed by `node bench/browser/summary.mjs`; the method and the machine are in
 
 | heic-rs build | Image | Package | Version | Weekly downloads | Cold (median) | Warm decode (median) | Payload (gzip) | Output | PSNR vs libheif-js |
 |---|---|---|---|---|---|---|---|---|---|
-| baseline | checker-1024.heic | libheif-js | 1.23.5 | 5,360,107 | 49.4 ms | 5.1 ms (n=9) | 1997 KB (697 KB) | 1024×1024 | identical |
-| baseline | checker-1024.heic | heic-rs | 0.1.5 | — | 22.9 ms | 6.3 ms (n=9) | 232 KB (91 KB) | 1024×1024 | (reference) |
-| baseline | photo-2048.heic | libheif-js | 1.23.5 | 5,360,107 | 87.7 ms | 35.5 ms (n=9) | 1997 KB (697 KB) | 2048×1536 | 51.8 dB |
-| baseline | photo-2048.heic | heic-rs | 0.1.5 | — | 62.3 ms | 36.0 ms (n=9) | 232 KB (91 KB) | 2048×1536 | (reference) |
-| simd | checker-1024.heic | libheif-js | 1.23.5 | 5,360,107 | 48.1 ms | 4.8 ms (n=9) | 1997 KB (697 KB) | 1024×1024 | identical |
-| simd | checker-1024.heic | heic-rs | 0.1.5 | — | 18.5 ms | 4.4 ms (n=9) | 278 KB (96 KB) | 1024×1024 | (reference) |
-| simd | photo-2048.heic | libheif-js | 1.23.5 | 5,360,107 | 88.1 ms | 34.7 ms (n=9) | 1997 KB (697 KB) | 2048×1536 | 51.8 dB |
-| simd | photo-2048.heic | heic-rs | 0.1.5 | — | 43.0 ms | 24.2 ms (n=9) | 278 KB (96 KB) | 2048×1536 | (reference) |
+| baseline | checker-1024.heic | libheif-js | 1.23.7 | 7,529,950 | 84.6 ms | 10.8 ms (n=9) | 1988 KB (702 KB) | 1024×1024 | identical |
+| baseline | checker-1024.heic | heic-rs | 0.2.2 | — | 46.6 ms | 8.9 ms (n=9) | 257 KB (99 KB) | 1024×1024 | (reference) |
+| baseline | photo-2048.heic | libheif-js | 1.23.7 | 7,529,950 | 163 ms | 68.2 ms (n=9) | 1988 KB (702 KB) | 2048×1536 | 51.8 dB |
+| baseline | photo-2048.heic | heic-rs | 0.2.2 | — | 100 ms | 46.2 ms (n=9) | 257 KB (99 KB) | 2048×1536 | (reference) |
+| simd | checker-1024.heic | libheif-js | 1.23.7 | 7,529,950 | 99.3 ms | 10.6 ms (n=9) | 1988 KB (702 KB) | 1024×1024 | identical |
+| simd | checker-1024.heic | heic-rs | 0.2.2 | — | 39.4 ms | 6.3 ms (n=9) | 293 KB (103 KB) | 1024×1024 | (reference) |
+| simd | photo-2048.heic | libheif-js | 1.23.7 | 7,529,950 | 168 ms | 69.0 ms (n=9) | 1988 KB (702 KB) | 2048×1536 | 51.8 dB |
+| simd | photo-2048.heic | heic-rs | 0.2.2 | — | 79.3 ms | 29.1 ms (n=9) | 293 KB (103 KB) | 2048×1536 | (reference) |
 
 Cold is a fresh worker: download, compile, start-up and the first decode. Warm is a decode in a
-worker that has decoded before. The site serves the `simd` build, which is faster than libheif-js on
-both images, warm and cold, from a seventh of the download. The `baseline` build, without wasm SIMD,
-is slower warm on both, and is listed so the difference is on the record. On the 1 MP image the margin
-is about 8%; [heic-rs.avarok.net](https://heic-rs.avarok.net) runs the same race on your device.
+worker that has decoded before. The site serves the `simd` build. Both builds are faster than
+libheif-js on both images, warm and cold; `simd` is the faster one, from a seventh of libheif-js's
+download. [heic-rs.avarok.net](https://heic-rs.avarok.net) runs the same race on your device.
 
 ## What parallelism bought
 
-Same harness, same corpus, `DecodeOptions::threads` set to `Some(1)` against the default pool.
-`Some(1)` is the serial code itself, not a one-worker pool, so this is also what a build without the
-`parallel` feature does.
+The x86-64 run again, `DecodeOptions::threads` set to `Some(1)` against the default pool, which is four
+threads here. `Some(1)` is the serial code itself, not a one-worker pool, so this is also what a build
+without the `parallel` feature does.
 
+<!-- bench-parallel:start -->
 | file | serial | pooled | speed-up | tiles |
-|---|---|---|---|---|
-| `flat-64.heic` | 0.023 ms | 0.023 ms | 1.0x | 1 |
-| `gradient-512.heic` | 1.44 ms | 1.46 ms | 1.0x | 1 |
-| `checker-1024.heic` | 9.76 ms | 2.67 ms | 3.7x | 4 |
-| `photo-2048.heic` | 17.00 ms | 1.83 ms | 9.3x | 12 |
+|---|---:|---:|---:|---:|
+| `flat-64.heic` | 0.033 ms | 0.032 ms | 1.0x | 1 |
+| `gradient-512.heic` | 2.31 ms | 2.30 ms | 1.0x | 1 |
+| `checker-1024.heic` | 4.98 ms | 2.39 ms | 2.1x | 4 |
+| `photo-2048.heic` | 30.83 ms | 13.68 ms | 2.3x | 12 |
+<!-- bench-parallel:end -->
 
-Tiles are the whole story for a grid, and the speed-up is bounded by how many there are: four tiles
-give 3.7x, twelve give 9.3x. A single-tile image has nothing to spread and lands within noise of
-serial either way, which is the correct outcome — the feature must not cost anything when it cannot
-help.
+A grid's tiles are independent pictures, so they can be decoded at the same time, as far as there are
+cores. A single-tile image has nothing to spread and lands within noise of serial either way.
 
 Colour conversion parallelises separately, and on its own is worth this (`color_threads` in
 `benches/decode.rs`, 4:2:0 to RGB8):
 
+<!-- bench-threads:start -->
 | size | serial | pooled | speed-up | pooled in a decode? |
-|---|---|---|---|---|
-| 512x512 | 189 us | 78.4 us | 2.4x | **no** — below the floor |
-| 1024x1024 | 739 us | 151 us | 4.9x | yes |
-| 2048x1536 | 2.219 ms | 343 us | 6.5x | yes |
-| 4032x3024 | 8.488 ms | 1.133 ms | 7.5x | yes |
+|---|---:|---:|---:|---|
+| 512x512 | 0.687 ms | 0.689 ms | 1.0x | **no**: below the floor |
+| 1024x1024 | 2.75 ms | 1.39 ms | 2.0x | yes |
+| 2048x1536 | 8.20 ms | 4.03 ms | 2.0x | yes |
+| 4032x3024 | 47.99 ms | 21.12 ms | 2.3x | yes |
+<!-- bench-threads:end -->
 
-**The 512x512 row is why there is a floor at all, and it is the one number on this page that has to
-be read with its last column.** Measured on its own, with a pool that is already awake, spreading a
-512x512 conversion is worth 2.4x. Measured inside a real decode of a single-tile picture, it *loses*
-90 to 150 microseconds: the workers have slept through the entire codec run, and waking them costs
-more than the conversion saves. So colour below 768x768 runs serial by design, and this row records
-a speed-up the decoder deliberately declines to take. The earlier version of this table did not have
-that column and implied the opposite.
-
-In a whole-file decode colour is a smaller slice than it looks even above the floor: `sample` puts
-it at about 11% of a 64x64 decode and 7% of `gradient-512.heic`. It is worth having anyway — it is
-the whole of the win on a decode-once, convert-many workload.
+Below 768x768 colour runs on one thread whatever the option says: in a real decode of a small picture
+the workers have slept through the codec, and waking them costs more than the conversion saves.
 
 `DecodeOptions::threads` is the knob: `None` for rayon's pool (or the pool you are already inside),
 `Some(1)` for this thread, `Some(n)` for a private pool of `n`. A private pool built inside a pool of
@@ -177,73 +180,63 @@ your own is a *nested* pool and the two will oversubscribe the machine; pass `No
 cargo bench
 ```
 
-**Machine as above**, criterion's median of its default measurement window. Every number on this page
-was measured there; nothing is extrapolated.
+The x86-64 machine above, criterion's median of its default measurement window.
 
+<!-- bench-container:start -->
 | group | case | median |
-|---|---|---|
-| `container_parse` | `flat-64.heic` (single item) | 544 ns |
-| `container_parse` | `checker-1024.heic` (2x2 grid) | 870 ns |
-| `container_parse` | `photo-2048.heic` (3x4 grid, 13 items) | 1.47 us |
-| `grid_compose` | 2x2 tiles into 1024x1024 | 89.6 us |
-| `grid_compose` | 3x4 tiles into 2048x1536 | 348 us |
-| `grid_compose` | 6x8 tiles into 4032x3024 (the iPhone shape) | 2.71 ms |
+|---|---|---:|
+| `container_parse` | `flat-64.heic` (single item) | 998 ns |
+| `container_parse` | `checker-1024.heic` (2x2 grid) | 2.22 us |
+| `container_parse` | `photo-2048.heic` (3x4 grid, 13 items) | 4.55 us |
+| `grid_compose` | 2x2 tiles into 1024x1024 | 0.138 ms |
+| `grid_compose` | 3x4 tiles into 2048x1536 | 0.438 ms |
+| `grid_compose` | 6x8 tiles into 4032x3024 (the iPhone shape) | 4.31 ms |
+<!-- bench-container:end -->
 
-Reading the container is free: under two microseconds for a thirteen-item file, so probing a
-directory of photographs costs nothing.
+Reading the container takes a few microseconds, also for a thirteen-item file.
 
-`grid_compose` is measured but **a decode no longer calls it.** Composing meant allocating a canvas
-the size of the whole picture, zeroing it, page-faulting it in, blitting every tile into it, and
-then having the colour pass read it straight back out — 256 microseconds and 14 megabytes on
-`photo-2048.heic`, for an intermediate nobody wanted. The decoder now reads tiles in place through
-`grid::Mosaic`, which answers "row *y*" by copying the segments it needs into a band's scratch
-inside the parallel work, so the canvas never exists: allocation for that picture fell from 49.2 to
-39.8 MB and the pooled decode by 14%. `compose` remains for the alpha plane and the public API, it
-is still the single definition of what a row of a grid contains, and `tests/mosaic.rs` pins the two
-to each other byte for byte on an overhanging grid.
+`grid_compose` is measured but **a decode no longer calls it.** The decoder reads tiles in place through
+`grid::Mosaic`, which copies the segments of a row it needs into a band's scratch inside the parallel
+work, so no canvas the size of the picture is allocated. `compose` remains for the alpha plane and the
+public API, and `tests/mosaic.rs` pins the two to each other byte for byte on an overhanging grid.
 
 ## Colour conversion
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/bench-color-dark.svg">
-  <img src="../assets/bench-color.svg" alt="Colour conversion before and after the fused fixed-point rewrite: 2048x1536 to RGB8 went from 21.97 ms to 2.24 ms, 9.8x" width="100%">
+  <img src="../assets/bench-color.svg" alt="Colour conversion before and after the fused fixed-point rewrite: 2048x1536 to RGB8 went from 60.88 ms to 8.21 ms, 7.4x" width="100%">
 </picture>
 
 The colour step was the slow part of this crate and is no longer. It used to materialise two
 full-resolution chroma planes and then run a scalar `f32` matrix with a bounds-checked index per
 sample; it now expands chroma one row at a time into a reused pair of row buffers and applies an
 integer fixed-point matrix through one loop per pixel layout. `color_convert` covers every size,
-sampling, depth and layout, **on one thread** — the pooled numbers are in
-[what parallelism bought](#what-parallelism-bought) above, and the two are kept apart so this table
-stays comparable with the one it replaced:
+sampling, depth and layout (the table leaves the largest size out), **on one thread**; the pooled numbers are in
+[what parallelism bought](#what-parallelism-bought) above. Before and after are measured in the same
+run, on the x86-64 machine:
 
+<!-- bench-color:start -->
 | case | before | after | after, Mpx/s |
-|---|---|---|---|
-| 512x512 4:2:0 8-bit Rgb8 | 1.83 ms | **193 us** | 1361 |
-| 512x512 4:2:0 8-bit Rgba8 | 1.99 ms | **199 us** | 1316 |
-| 512x512 4:2:0 8-bit Gray8 | - | **37.9 us** | 6925 |
-| 512x512 4:4:4 8-bit Rgb8 | - | **175 us** | 1498 |
-| 512x512 4:2:0 10-bit Rgb8 | - | **193 us** | 1359 |
-| 512x512 4:2:0 8-bit Rgb16 | 1.84 ms | **198 us** | 1321 |
-| 2048x1536 4:2:0 8-bit Rgb8 | 21.97 ms | **2.240 ms** | 1405 |
-| 2048x1536 4:2:0 8-bit Rgba8 | 23.23 ms | **2.345 ms** | 1342 |
-| 2048x1536 4:2:0 8-bit Gray8 | - | **453 us** | 6938 |
-| 2048x1536 4:4:4 8-bit Rgb8 | - | **2.114 ms** | 1488 |
-| 2048x1536 4:2:0 10-bit Rgb8 | - | **2.273 ms** | 1384 |
-| 2048x1536 4:2:0 8-bit Rgb16 | 21.98 ms | **2.381 ms** | 1321 |
-| 4032x3024 4:2:0 8-bit Rgb8 | - | **8.622 ms** | 1414 |
-| 4032x3024 4:2:0 8-bit Rgba8 | - | **9.644 ms** | 1264 |
-| 4032x3024 4:2:0 8-bit Gray8 | - | **1.762 ms** | 6921 |
-| 4032x3024 4:4:4 8-bit Rgb8 | - | **8.322 ms** | 1465 |
+|---|---:|---:|---:|
+| 512x512 4:2:0 8-bit Rgb8 | 5.01 ms | **0.686 ms** | 382 |
+| 512x512 4:2:0 8-bit Rgba8 | 5.37 ms | **0.688 ms** | 381 |
+| 512x512 4:2:0 8-bit Gray8 | - | **0.136 ms** | 1924 |
+| 512x512 4:4:4 8-bit Rgb8 | - | **0.685 ms** | 383 |
+| 512x512 4:2:0 10-bit Rgb8 | - | **0.685 ms** | 382 |
+| 512x512 4:2:0 8-bit Rgb16 | 4.29 ms | **0.689 ms** | 380 |
+| 2048x1536 4:2:0 8-bit Rgb8 | 60.88 ms | **8.21 ms** | 383 |
+| 2048x1536 4:2:0 8-bit Rgba8 | 65.45 ms | **8.25 ms** | 381 |
+| 2048x1536 4:2:0 8-bit Gray8 | - | **1.63 ms** | 1933 |
+| 2048x1536 4:4:4 8-bit Rgb8 | - | **8.56 ms** | 368 |
+| 2048x1536 4:2:0 10-bit Rgb8 | - | **8.20 ms** | 384 |
+| 2048x1536 4:2:0 8-bit Rgb16 | 52.09 ms | **8.32 ms** | 378 |
+<!-- bench-color:end -->
 
-A dash means the case did not exist before; the six that have a before are the six the old
-`color_convert` group measured, at the same size, sampling, depth and layout.
-Nothing got slower. 2048x1536 to Rgb8 went from 22.0 ms to 2.24 ms, **9.8x**, from 143 megapixels
-per second to 1.41 gigapixels, and to 9.2 gigapixels on the pool. It is now under 2% of a tiled
-decode rather than several times the whole budget.
+A dash means the old benchmark did not have the case. 2048x1536 to Rgb8 went from
+60.88 ms to 8.21 ms, **7.4x**. That is still about a quarter of decoding such a picture on one thread of this machine.
 
 **What is left.** The remaining cost is the interleaved narrow store. Grey output, which writes one
-byte per pixel, runs at 6.9 Gpx/s — five times the RGB rate — on exactly the same matrix, so the
+byte per pixel, runs at about five times the RGB rate on exactly the same matrix, so the
 matrix is not what the RGB cases are waiting for; the three- and four-byte interleaved writes are.
 Removing that would mean hand-written NEON and SSE with `unsafe` (or `core::arch` intrinsics, which
 are `unsafe` to call), and `#![forbid(unsafe_code)]` is a promise this crate keeps. Portable SIMD

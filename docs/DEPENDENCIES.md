@@ -1,12 +1,12 @@
 # Dependencies
 
-Every other package that reaches your machine with heic-rs 0.2.1: all levels, run-time and build-time, default features, 64-bit Linux.
+Every other package that reaches your machine with heic-rs 0.2.2: all levels, run-time and build-time, default features, 64-bit Linux.
 Both counted in the same way on 1 January 2027:
 
 | | packages besides itself |
 |---|---:|
-| heic-rs 0.2.1 | 6 |
-| heic 0.1.6 | 11 |
+| heic-rs 0.2.2 | 6 |
+| heic 0.2.1, with the decoder it needs (`backend-rust`) | 24 |
 
 With default features off there are none.
 
@@ -24,5 +24,5 @@ same
 on threads that stay alive, with borrowed data, takes `unsafe` code, which this crate forbids. Turn off the feature
 `parallel` and all six are gone.
 
-An exact pin (`"=0.2.1"`) means that no later version reaches you before you choose it. It does not fix the packages
+An exact pin (`"=0.2.2"`) means that no later version reaches you before you choose it. It does not fix the packages
 heic-rs itself needs; your `Cargo.lock` does.
