@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::hevc::filter::CtbFilter;
+use crate::hevc::picture::flags;
 
 const W: usize = 16;
 const H: usize = 16;

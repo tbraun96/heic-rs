@@ -6,7 +6,7 @@
 //! parent module.
 
 use super::super::{FilterInfo, chroma_qp_from_luma};
-use super::{BS, Seg, TC_TABLE, clip3, locked};
+use super::{BS, Seg, TC_TABLE, clip3};
 use crate::hevc::picture::{Picture, Plane, edge};
 
 /// Filters one four-line chroma segment of both chroma planes.
@@ -26,8 +26,8 @@ fn segment(pic: &mut Picture, info: &FilterInfo, ver: bool, e: usize, s: usize) 
     if cf.deblock_disabled || !info.may_cross(info.ctb_of(lpx, lpy), qc) {
         return;
     }
-    let pl = locked(pic.cu_flags[pic.idx4(lpx, lpy)], info);
-    let ql = locked(pic.cu_flags[pic.idx4(lqx, lqy)], info);
+    let pl = info.exempt(pic.cu_flags[pic.idx4(lpx, lpy)]);
+    let ql = info.exempt(pic.cu_flags[pic.idx4(lqx, lqy)]);
     if pl && ql {
         return;
     }

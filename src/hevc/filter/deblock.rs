@@ -4,7 +4,7 @@
 //! derivation of clause 8.7.2.4 collapses to the constant [`BS`].
 
 use super::FilterInfo;
-use crate::hevc::picture::{Picture, edge, flags};
+use crate::hevc::picture::{Picture, edge};
 
 #[path = "deblock_chroma.rs"]
 mod chroma;
@@ -32,12 +32,6 @@ const BS: i32 = 2;
 #[inline]
 pub(super) fn clip3(lo: i32, hi: i32, v: i32) -> i32 {
     v.max(lo).min(hi)
-}
-
-/// True when loop filtering must leave the samples of this coding unit alone.
-#[inline]
-fn locked(f: u8, info: &FilterInfo) -> bool {
-    f & flags::TQ_BYPASS != 0 || (f & flags::PCM != 0 && info.pcm_loop_filter_disabled)
 }
 
 /// The samples of a four-line segment by tap: `t[j][i]` is tap `j` (`p3,p2,p1,p0,q0,q1,q2,q3`) of line `i`.
@@ -113,8 +107,8 @@ fn luma_segment(pic: &mut Picture, info: &FilterInfo, ver: bool, e: usize, s: us
     if cf.deblock_disabled || !info.may_cross(info.ctb_of(px, py), qc) {
         return;
     }
-    let pl = locked(pic.cu_flags[pic.idx4(px, py)], info);
-    let ql = locked(pic.cu_flags[pic.idx4(qx, qy)], info);
+    let pl = info.exempt(pic.cu_flags[pic.idx4(px, py)]);
+    let ql = info.exempt(pic.cu_flags[pic.idx4(qx, qy)]);
     if pl && ql {
         return;
     }

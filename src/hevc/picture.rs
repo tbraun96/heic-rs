@@ -32,8 +32,8 @@ impl Plane {
         })
     }
 
-    /// Sample at `(x, y)`, clamped to the plane.
-    #[inline]
+    /// Sample at `(x, y)`.
+    #[cfg(test)]
     pub fn at(&self, x: usize, y: usize) -> u16 {
         self.data[y * self.stride + x]
     }
