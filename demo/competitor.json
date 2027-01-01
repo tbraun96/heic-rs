@@ -1,9 +1,9 @@
 {
   "_comment": "The decoder the live demo and bench/browser/ compare against: the most-downloaded way to decode HEIC in a browser (npm weekly downloads, recorded in bench/browser/README.md). fetch-competitor.mjs downloads this exact tarball from the npm registry, checks it against `integrity`, and copies `file` and `licenseFile` out unmodified. Nothing of it is committed.",
   "name": "libheif-js",
-  "version": "1.23.5",
-  "tarball": "https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.5.tgz",
-  "integrity": "sha512-umXZPthnWZtF3iG/5mQG+AZ2V6i0UeYpo3z2CkggTEgL8dKmIIwJT6TDuAMuabXa1yTW8uJ1ZAgR+CxNTklYYw==",
+  "version": "1.23.7",
+  "tarball": "https://registry.npmjs.org/libheif-js/-/libheif-js-1.23.7.tgz",
+  "integrity": "sha512-jX25Uc3WYfIG3w3FJAMOIsW+H1mbnjcTA9S0E+a272o4WKQNgUBXMhWpPFijvwzHU2D0nKVuNx0zJY4qYk0dwg==",
   "file": "libheif-wasm/libheif-bundle.mjs",
   "servedAs": "libheif-bundle.mjs",
   "licenseFile": "libheif-wasm/LICENSE",
@@ -11,5 +11,5 @@
   "license": "LGPL-3.0",
   "source": "https://github.com/catdad-experiments/libheif-js",
   "upstream": "https://github.com/strukturag/libheif",
-  "weeklyDownloads": { "count": 5360107, "week": "2026-11-22 to 2026-11-28" }
+  "weeklyDownloads": { "count": 7529950, "week": "2026-12-24 to 2026-12-30" }
 }

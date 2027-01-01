@@ -1,0 +1,133 @@
+# Measures what README.md and docs/BENCHMARKS.md state, on GitHub's machines: the decoder against the
+# other pure-Rust one (bench/native), the crate's own benchmarks now and before the colour kernel was
+# rewritten (benches/decode.rs), and the browser build against libheif-js (bench/browser/run.mjs).
+# It changes nothing: scripts/bench-tables.py turns the artifact into the committed results.
+name: Measure
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/measure.yml", "bench/native/**", "bench/browser/run.mjs", "demo/competitor.json"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  native:
+    name: native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+      - name: Say what this machine is
+        run: |
+          mkdir out
+          { lscpu | sed -n 's/^Model name: *//p' | head -1; nproc; rustc --version; . /etc/os-release; echo "$PRETTY_NAME"; } | tee out/machine.txt
+      - name: Decode the fixtures and the mountain bike clip
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir ride
+          node --input-type=module -e "
+            import { readFileSync, writeFileSync } from 'node:fs';
+            import { splitPack } from './demo/lib/pack.mjs';
+            splitPack(new Uint8Array(readFileSync('demo/ride/ride.pack'))).forEach((b, i) =>
+              writeFileSync('ride/ride-' + String(i).padStart(3, '0') + '.heic', b));"
+          cargo build --release --locked --manifest-path bench/native/Cargo.toml
+          bench=bench/native/target/release/heic-rs-decode-bench
+          "$bench" tests/fixtures/{flat-64,gradient-512,checker-1024,photo-2048}.heic | tee out/fixtures.jsonl
+          "$bench" ride/*.heic > out/ride.jsonl
+          tail -3 out/ride.jsonl
+      # The commit before chroma was expanded row by row and the matrix became fixed point.
+      - name: The crate's own benchmarks, now and with the first colour kernel
+        shell: bash
+        env:
+          FIRST_KERNEL: 481e589
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/first" "$FIRST_KERNEL"
+          cargo bench --bench decode -- 'container_parse|grid_compose|color_'
+          (cd "$RUNNER_TEMP/first" && cargo bench --bench decode -- color_convert)
+          for side in now first; do
+            root=.; if [ "$side" = first ]; then root="$RUNNER_TEMP/first"; fi
+            find "$root/target/criterion" -path '*/new/benchmark.json' | sort | while read -r file; do
+              jq -c --slurpfile e "$(dirname "$file")/estimates.json" \
+                '{group: .group_id, case: .function_id, ns: $e[0].median.point_estimate}' "$file"
+            done > "out/criterion-$side.jsonl"
+          done
+          cat out/criterion-now.jsonl out/criterion-first.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: measured-${{ matrix.os }}
+          path: out
+
+  builds:
+    name: both builds for the browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: wasm-bindgen@0.2.129
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q binaryen
+          mkdir builds
+          for build in baseline simd; do wasm/build.sh "$build"; mv wasm/pkg "builds/$build"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: measure-builds
+          path: builds
+          retention-days: 3
+
+  browser:
+    name: Chromium, cold and warm
+    needs: builds
+    # Not ubuntu-latest: the pinned Playwright has no browsers for 26.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: measure-builds
+          path: builds
+      - name: Measure both builds
+        shell: bash
+        run: |
+          set -euo pipefail
+          node demo/fetch-competitor.mjs "$RUNNER_TEMP/libheif-js"
+          npm ci --prefix demo --no-audit --no-fund
+          (cd demo && npx playwright install --with-deps chromium)
+          : > bench/browser/results.jsonl
+          for build in baseline simd; do
+            rm -rf wasm/pkg
+            cp -R "builds/$build" wasm/pkg
+            node bench/browser/run.mjs "$RUNNER_TEMP/libheif-js" 9
+          done
+          node bench/browser/summary.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: measured-browser
+          path: bench/browser/results.jsonl
