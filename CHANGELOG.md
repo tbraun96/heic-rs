@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Performance
+
+- The HEVC decoder takes about half the time, natively and in WebAssembly, with every output byte
+  unchanged and still without `unsafe`. Entropy decoding keeps its state in registers for a whole
+  block; the residual is added to the picture as it is worked out; neighbour availability is settled
+  once per coding tree block; intra prediction uses 16-bit sums up to ten bits deep; deblocking works
+  on four lines at a time; and SAO filters a row of coding tree blocks through a strip buffer instead
+  of a copy of the plane. With wasm SIMD on, the transforms and the deblocking filter use its
+  instructions directly.
+
+### Testing
+
+- The Bench workflow compares a pull request with its base branch and with libheif-js, in Chromium,
+  WebKit and Firefox and natively, and CI runs the library's tests in WebAssembly with SIMD.
+
 ### Documentation
 
 - Every shown install line pins the exact version, and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) counts the

@@ -1,0 +1,169 @@
+# The decoder as it is on the base branch against the one proposed, and against libheif-js, on one
+# machine in one run: in Chromium, WebKit and Firefox (bench/browser/compare.mjs), and natively on
+# x86-64 and arm64 (examples/throughput.rs). It reports; it fails only if the two heic-rs builds
+# give different pixels or a browser does not answer.
+name: Bench
+
+on:
+  pull_request:
+    paths: ["src/**", "wasm/**", "Cargo.*", "bench/browser/compare*", ".github/workflows/bench.yml"]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: The commit or branch to compare with
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+
+jobs:
+  pictures:
+    name: test pictures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+      - name: Install an x265 encoder
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libheif-examples libheif-plugin-x265
+      # 90 frames of "Mountain Bike", Copyright (C) Neil Birkbeck, CC BY-SA 4.0, 1280x720, from
+      # Apple's encoder; and every tenth of them encoded again by x265 at three qualities.
+      - name: Unpack the clip and encode some of it with x265
+        shell: bash
+        env:
+          CLIP: df064efbafae9f94791044494403f927b39d18e5
+        run: |
+          set -euo pipefail
+          git fetch --depth 1 origin "$CLIP"
+          work="$RUNNER_TEMP/clip"
+          mkdir -p "$work" pictures/ride pictures/x265
+          git show "$CLIP:demo/lib/pack.mjs" > "$work/pack.mjs"
+          git show "$CLIP:demo/ride/ride.pack" > "$work/ride.pack"
+          cat > "$work/unpack.mjs" <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { splitPack } from './pack.mjs';
+          const pack = new Uint8Array(readFileSync(new URL('./ride.pack', import.meta.url)));
+          splitPack(pack).forEach((b, i) =>
+            writeFileSync(`pictures/ride/${String(i).padStart(3, '0')}.heic`, b));
+          JS
+          node "$work/unpack.mjs"
+          for i in 00 01 02 03 04 05 06 07 08; do
+            cargo run --release --quiet --example to_png -- "pictures/ride/${i}0.heic" "$work/$i.png"
+            for q in 30 50 75; do heif-enc -q "$q" "$work/$i.png" -o "pictures/x265/q$q-$i.heic"; done
+          done
+          ls -l pictures/x265
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pictures
+          path: pictures
+          retention-days: 3
+
+  browsers:
+    name: browsers
+    needs: pictures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: wasm-bindgen@0.2.129
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: pictures
+          path: pictures
+      - name: Build both decoders and fetch libheif-js
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q binaryen
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          "$RUNNER_TEMP/base/wasm/build.sh" simd
+          wasm/build.sh simd
+          node demo/fetch-competitor.mjs "$RUNNER_TEMP/libheif-js"
+          npm ci --prefix demo
+          cd demo && npx playwright install --with-deps chromium webkit
+      - name: Compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          FIREFOX=$(command -v firefox)
+          export FIREFOX
+          node bench/browser/compare.mjs 5 chromium,webkit,firefox \
+            libheif-js="$RUNNER_TEMP/libheif-js" base="$RUNNER_TEMP/base/wasm/pkg" head=wasm/pkg \
+            -- ride=pictures/ride x265=pictures/x265 | tee result.txt
+          grep -v '^{' result.txt >> "$GITHUB_STEP_SUMMARY"
+
+  native:
+    name: native (${{ matrix.os }})
+    needs: pictures
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master, 2026-10-16
+        with:
+          toolchain: stable
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: pictures
+          path: pictures
+      - name: Build both
+        shell: bash
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          (cd "$RUNNER_TEMP/base" && cargo build --release --example throughput)
+          cargo build --release --example throughput
+      # One thread, best of three for each picture, the two sides in turn five times over.
+      - name: Compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          for round in 1 2 3 4 5; do
+            for set in ride x265; do
+              for side in base head; do
+                root=.; if [ "$side" = base ]; then root="$RUNNER_TEMP/base"; fi
+                "$root/target/release/examples/throughput" "pictures/$set" 3 1 > "$set-$side-$round.txt"
+              done
+            done
+          done
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import pathlib, re, statistics
+          print("| Pictures | base (ms) | head (ms) | base / head |\n|---|--:|--:|--:|")
+          for name in ("ride", "x265"):
+              mean = {}
+              for side in ("base", "head"):
+                  runs = {}
+                  for f in pathlib.Path(".").glob(f"{name}-{side}-*.txt"):
+                      for pic, ms in re.findall(r"(?m)^(\S+\.heic)\s+\d+x\d+\s+([\d.]+) ms", f.read_text()):
+                          runs.setdefault(pic, []).append(float(ms))
+                  mean[side] = statistics.mean(statistics.median(v) for v in runs.values())
+              print(f"| {name} ({len(runs)}) | {mean['base']:.2f} | {mean['head']:.2f} | {mean['base'] / mean['head']:.2f} |")
+          PY

@@ -163,7 +163,8 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
    but the divide costs about what the two to five bins it replaces cost on an M3 Max. What paid
    instead: an inverse-scan table for the last significant coefficient, dequantisation bounded by
    the coefficient extent, const-generic intra predictors, and per-block reference gathering.
-   `state::available` and the per-transform-unit zero fill are the next two, worth about 5%.
+   Later work halved the time again, natively and in WebAssembly (see the changelog). What is left
+   is mostly entropy decoding, one decision after another, which no vector instruction helps.
 2. ~~Run the fuzz targets described in [SECURITY.md](../SECURITY.md) and fix whatever they find.~~
    **Done, and kept running:** `decode`, `probe` and `boxes` (`fuzz/`) run in CI on every push. The
    one finding so far, a panic on a malformed `uuid` box, was reported from outside and fixed in 0.1.2.
