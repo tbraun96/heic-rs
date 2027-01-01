@@ -123,6 +123,64 @@ jobs:
           tool: wasmtime
       - run: cargo test --target wasm32-wasip1 --lib --no-default-features --features std
 
+  browser-build:
+    name: the decoder for the browser, and the native one's pixels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            wasm
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: wasm-bindgen@0.2.129
+      - name: Build for the browser, and decode every test picture natively
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends binaryen
+          wasm/build.sh simd
+          cargo run --release --example digest -- tests/fixtures/*.heic tests/fixtures/encode/*.heic > wasm/pkg/expected.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-build
+          path: wasm/pkg
+          retention-days: 3
+
+  browsers:
+    name: the native decoder's pixels in Chromium, WebKit and Firefox
+    needs: browser-build
+    # A browser compiles the WebAssembly itself, anew for the code that runs most, and one of them
+    # once compiled a predictor wrongly on x86-64. Not ubuntu-latest: the pinned Playwright has no
+    # browsers for 26.04. Nor is the build made here: wasm-opt as 24.04 has it breaks it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: browser-build
+          path: wasm/pkg
+      - name: Install the browsers
+        run: |
+          npm ci --prefix demo --no-audit --no-fund
+          cd demo && npx playwright install --with-deps chromium webkit
+      - name: Decode every test picture in each browser and compare
+        shell: bash
+        run: |
+          set -euo pipefail
+          FIREFOX=$(command -v firefox)
+          export FIREFOX
+          node bench/browser/pixels.mjs wasm/pkg 10 chromium,webkit,firefox < wasm/pkg/expected.txt
+
   docs:
     name: rustdoc
     runs-on: ubuntu-latest

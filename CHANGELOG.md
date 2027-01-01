@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for range-extension tools this crate does not support.
 - The Bench workflow compares a pull request with its base branch and with libheif-js, in Chromium,
   WebKit and Firefox and natively, and CI runs the library's tests in WebAssembly with SIMD.
+- CI decodes every test picture in Chromium, WebKit and Firefox on x86-64 and requires the pixels of
+  the native decoder.
 
 ### Documentation
 
