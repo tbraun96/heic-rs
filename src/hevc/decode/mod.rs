@@ -63,6 +63,7 @@ pub fn decode(sets: &ParameterSets, slices: &[&[u8]]) -> Result<Frame> {
         ctb_log2: sps.log2_ctb,
         pic_w_ctbs: geo.w_ctbs,
         pic_h_ctbs: geo.h_ctbs,
+        chroma_qp_offsets: [pps.cb_qp_offset, pps.cr_qp_offset],
         pcm_loop_filter_disabled: sps.pcm_loop_filter_disabled,
         across_tiles: pps.across_tiles,
         sao_enabled: false,
@@ -71,6 +72,7 @@ pub fn decode(sets: &ParameterSets, slices: &[&[u8]]) -> Result<Frame> {
         slice_addr: vec![u32::MAX; geo.size_ctbs],
     };
     let mut prev: Option<SliceHeader> = None;
+    let mut kept = slice_data::Kept::default();
     for (nh, rbsp) in &parsed {
         let h = parse_slice_header(nh, &rbsp.data, sps, pps, prev.as_ref())?;
         if h.pps_id != pps.id {
@@ -87,6 +89,7 @@ pub fn decode(sets: &ParameterSets, slices: &[&[u8]]) -> Result<Frame> {
             &mut fi,
             h,
             rbsp,
+            &mut kept,
         )?;
         prev = Some(hh);
     }

@@ -34,16 +34,21 @@ impl Default for ScalingListData {
             lists: [[[16u8; 64]; 6]; 4],
             dc: [[16u8; 6]; 2],
         };
-        for lists in &mut d.lists[1..] {
+        for (size_id, lists) in d.lists.iter_mut().enumerate() {
             for (matrix_id, list) in lists.iter_mut().enumerate() {
-                *list = if matrix_id < 3 {
-                    DEFAULT_INTRA
-                } else {
-                    DEFAULT_INTER
-                };
+                *list = default_list(size_id, matrix_id);
             }
         }
         d
+    }
+}
+
+/// The default list: flat for 4x4 (Table 7-5), and Table 7-6 for the others.
+fn default_list(size_id: usize, matrix_id: usize) -> [u8; 64] {
+    match (size_id, matrix_id) {
+        (0, _) => [16; 64],
+        (_, 0..3) => DEFAULT_INTRA,
+        _ => DEFAULT_INTER,
     }
 }
 
@@ -58,17 +63,13 @@ pub fn parse(r: &mut BitReader<'_>, d: &mut ScalingListData) -> Result<()> {
                 // scaling_list_pred_mode_flag == 0: copy a reference list.
                 let delta = r.ue()? as usize;
                 if delta == 0 {
-                    d.lists[size_id][matrix_id] = if matrix_id < 3 {
-                        DEFAULT_INTRA
-                    } else {
-                        DEFAULT_INTER
-                    };
+                    d.lists[size_id][matrix_id] = default_list(size_id, matrix_id);
                     if size_id > 1 {
                         d.dc[size_id - 2][matrix_id] = 16;
                     }
                 } else {
                     let src = matrix_id
-                        .checked_sub(delta * step)
+                        .checked_sub(delta.saturating_mul(step))
                         .ok_or(Error::InvalidData("scaling_list_pred_matrix_id_delta"))?;
                     d.lists[size_id][matrix_id] = d.lists[size_id][src];
                     if size_id > 1 {

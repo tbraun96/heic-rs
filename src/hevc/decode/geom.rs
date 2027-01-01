@@ -86,6 +86,41 @@ impl Geometry {
     }
 }
 
+/// Where a coding tree block is in the order of decoding.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    /// It is the first one of a tile.
+    Tile,
+    /// It is the first one of a row of a tile, and rows are wavefronts.
+    Row,
+    /// Neither.
+    Within,
+}
+
+impl Geometry {
+    /// What the block at address `ts` in tile scan starts; `wpp` is
+    /// `entropy_coding_sync_enabled_flag`.
+    pub fn starts(&self, ts: usize, wpp: bool) -> Start {
+        let rs = self.ts_to_rs[ts] as usize;
+        if ts == 0 || self.tile_id[self.ts_to_rs[ts - 1] as usize] != self.tile_id[rs] {
+            Start::Tile
+        } else if wpp && self.first_in_tile_row(rs) {
+            Start::Row
+        } else {
+            Start::Within
+        }
+    }
+
+    fn first_in_tile_row(&self, rs: usize) -> bool {
+        rs % self.w_ctbs == 0 || self.tile_id[rs - 1] != self.tile_id[rs]
+    }
+
+    /// True for the second coding tree block of a row of a tile.
+    pub fn second_in_tile_row(&self, rs: usize) -> bool {
+        !self.first_in_tile_row(rs) && self.first_in_tile_row(rs - 1)
+    }
+}
+
 /// Derives `colWidth` / `rowHeight` (clause 6.5.1).
 fn spacing(total: usize, n: usize, uniform: bool, explicit: &[usize]) -> Result<Vec<usize>> {
     let mut out = vec![0usize; n];

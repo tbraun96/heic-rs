@@ -119,8 +119,8 @@ pub fn parse(data: &[u8]) -> Result<Pps> {
     if p.cu_qp_delta_enabled {
         p.diff_cu_qp_delta_depth = r.ue()?;
     }
-    p.cb_qp_offset = r.se()?;
-    p.cr_qp_offset = r.se()?;
+    p.cb_qp_offset = chroma_qp_offset(r, 0)?;
+    p.cr_qp_offset = chroma_qp_offset(r, 0)?;
     p.slice_chroma_qp_offsets_present = r.u1()? != 0;
     r.skip(2)?; // weighted_pred_flag, weighted_bipred_flag
     p.transquant_bypass = r.u1()? != 0;
@@ -189,15 +189,41 @@ fn parse_extensions(r: &mut BitReader<'_>, p: &mut Pps) -> Result<()> {
                 return Err(Error::InvalidData("chroma_qp_offset_list_len_minus1 > 5"));
             }
             for _ in 0..len {
-                p.cb_qp_offset_list.push(r.se()?);
-                p.cr_qp_offset_list.push(r.se()?);
+                p.cb_qp_offset_list.push(chroma_qp_offset(r, 0)?);
+                p.cr_qp_offset_list.push(chroma_qp_offset(r, 0)?);
             }
         }
-        p.sao_offset_scale_luma = r.ue()?;
-        p.sao_offset_scale_chroma = r.ue()?;
+        p.sao_offset_scale_luma = sao_offset_scale(r)?;
+        p.sao_offset_scale_chroma = sao_offset_scale(r)?;
     }
     if other {
         return Err(Error::Unsupported("PPS multilayer, 3D or SCC extension"));
     }
     Ok(())
 }
+
+/// Reads an offset to the chroma quantiser, which is in -12..=12, as is its sum
+/// with `base`, the offset it comes on top of.
+pub fn chroma_qp_offset(r: &mut BitReader<'_>, base: i32) -> Result<i32> {
+    let offset = r.se()?;
+    let allowed = |v: i32| (-12..=12).contains(&v);
+    if allowed(offset) && allowed(base + offset) {
+        Ok(offset)
+    } else {
+        Err(Error::InvalidData("chroma QP offset out of range"))
+    }
+}
+
+/// Reads `log2_sao_offset_scale_luma` or `_chroma`: the bit depth less 10 at
+/// most, and the deepest samples this crate reads have 16 bits.
+fn sao_offset_scale(r: &mut BitReader<'_>) -> Result<u32> {
+    let scale = r.ue()?;
+    if scale > 6 {
+        return Err(Error::InvalidData("log2_sao_offset_scale out of range"));
+    }
+    Ok(scale)
+}
+
+#[cfg(test)]
+#[path = "pps_tests.rs"]
+mod tests;

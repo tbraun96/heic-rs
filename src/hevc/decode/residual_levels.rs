@@ -76,6 +76,9 @@ pub fn decode_levels(
     let coded_signs = num - usize::from(hide);
     let signs = a.bypass_bits(coded_signs as u32) << ((16 - coded_signs) & 31);
     let mut rice = b.stat_coeff.as_ref().map_or(0, |s| (**s / 4) as u32);
+    // Only without persistent adaptation does the parameter stop at 4 (9-24, 9-25);
+    // with it, no level of 16 bits brings it near 31.
+    let most = if b.stat_coeff.is_some() { 31 } else { 4 };
     let mut stat = b.stat_coeff.as_deref_mut();
     let mut sum = 0i64;
     let raster = &SUB_RASTER[b.scan_idx];
@@ -89,7 +92,7 @@ pub fn decode_levels(
             }
             level += i64::from(rem);
             if level > 3i64 << rice {
-                rice = (rice + 1).min(4);
+                rice = (rice + 1).min(most);
             }
         }
         sum += level;
@@ -128,7 +131,7 @@ fn read_remaining(a: &mut Arith<'_>, rice: u32) -> Result<u32> {
     let (extra, head) = if prefix < 3 {
         (0, prefix << rice)
     } else {
-        (prefix - 3, ((1u32 << (prefix - 3)) + 2) << rice)
+        (prefix - 3, ((1u32 << (prefix - 3)) + 2).wrapping_shl(rice))
     };
     let (used, bits) = (prefix + 1, extra + rice);
     let suffix = if used + bits <= PEEK {
@@ -138,6 +141,9 @@ fn read_remaining(a: &mut Arith<'_>, rice: u32) -> Result<u32> {
     } else {
         if used <= PEEK {
             a.take(bins, used);
+        }
+        if bits > 31 {
+            return Err(Error::InvalidData("coefficient level out of range"));
         }
         a.bypass_bits(bits)
     };

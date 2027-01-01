@@ -56,6 +56,8 @@ mod golden_422;
 
 #[cfg(test)]
 mod golden_444;
+#[cfg(test)]
+mod golden_clauses;
 
 pub use frame::{ChromaFormat, Frame, Info, VideoSignal};
 

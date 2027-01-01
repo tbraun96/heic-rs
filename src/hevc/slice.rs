@@ -3,7 +3,7 @@
 use crate::hevc::bits::BitReader;
 use crate::hevc::error::{Error, Result};
 use crate::hevc::nal::{NalHeader, unit_type};
-use crate::hevc::ps::{Pps, Sps, rps};
+use crate::hevc::ps::{Pps, Sps, pps::chroma_qp_offset, rps};
 use alloc::vec::Vec;
 
 /// The parsed slice segment header of an intra picture.
@@ -53,7 +53,7 @@ pub fn parse(
     data: &[u8],
     sps: &Sps,
     pps: &Pps,
-    _prev: Option<&SliceHeader>,
+    prev: Option<&SliceHeader>,
 ) -> Result<SliceHeader> {
     let r = &mut BitReader::new(data);
     let mut h = SliceHeader {
@@ -76,14 +76,22 @@ pub fn parse(
         }
     }
     if h.dependent {
-        // Clause 9.3.1 restores the entropy coder state saved at the end of the
-        // preceding slice segment; this decoder does not carry that state
-        // across segments, so a dependent segment is rejected rather than
-        // decoded incorrectly.
-        return Err(Error::Unsupported("dependent slice segments"));
+        // Every field that is not there is that of the slice segment before.
+        let prev = prev.ok_or(Error::InvalidData(
+            "dependent slice segment without a slice",
+        ))?;
+        h = SliceHeader {
+            first_in_pic: h.first_in_pic,
+            pps_id: h.pps_id,
+            dependent: true,
+            segment_address: h.segment_address,
+            entry_points: Vec::new(),
+            ..prev.clone()
+        };
+    } else {
+        h.slice_address = h.segment_address;
+        parse_independent(r, nh, sps, pps, &mut h)?;
     }
-    h.slice_address = h.segment_address;
-    parse_independent(r, nh, sps, pps, &mut h)?;
     if pps.tiles_enabled || pps.wpp_enabled {
         let n = r.ue()? as usize;
         if n > sps.size_in_ctbs() + 1 {
@@ -176,8 +184,8 @@ fn parse_independent(
         .filter(|qp| (-qp_bd_offset..=51).contains(qp))
         .ok_or(Error::InvalidData("slice QP out of range"))?;
     if pps.slice_chroma_qp_offsets_present {
-        h.cb_qp_offset = r.se()?;
-        h.cr_qp_offset = r.se()?;
+        h.cb_qp_offset = chroma_qp_offset(r, pps.cb_qp_offset)?;
+        h.cr_qp_offset = chroma_qp_offset(r, pps.cr_qp_offset)?;
     }
     if pps.chroma_qp_offset_list_enabled {
         h.cu_chroma_qp_offset_enabled = r.u1()? != 0;

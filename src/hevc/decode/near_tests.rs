@@ -50,6 +50,7 @@ fn every_neighbour_is_as_available_as_the_clause_says() {
             ctb_log2: log2_ctb,
             pic_w_ctbs: g.w_ctbs,
             pic_h_ctbs: g.h_ctbs,
+            chroma_qp_offsets: [0; 2],
             pcm_loop_filter_disabled: false,
             across_tiles: true,
             sao_enabled: false,

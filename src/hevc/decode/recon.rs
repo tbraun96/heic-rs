@@ -58,7 +58,7 @@ pub fn reconstruct(
     let how = Adding {
         residual,
         bypass: d.tq_bypass,
-        rotate: d.sps.transform_skip_rotation,
+        rotate: d.sps.transform_skip_rotation && n == 4,
         dst7: c_idx == 0 && n == 4,
         bounds: d.coeff_bounds,
     };
@@ -102,7 +102,7 @@ impl Adding {
             return;
         }
         if self.bypass {
-            add_bypassed(c, n, bd, dst, stride);
+            add_bypassed(c, n, bd, self.rotate, dst, stride);
         } else if self.residual == Residual::Skipped {
             add_skipped(c, n, bd, self.rotate, dst, stride);
         } else {

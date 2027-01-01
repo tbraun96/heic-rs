@@ -82,6 +82,14 @@ a checksum in `src/hevc/golden_422.rs`, which the decoder must match sample for 
 `testsrc2` pattern, encoded by x265 in 4:4:4 8-bit. Its ground truth is FFmpeg's
 decode, as a checksum in `src/hevc/golden_444.rs`. It needs ffmpeg with libx265.
 
+### `hevc/clauses/*.hevc`
+
+Thirteen raw HEVC streams of 99 to 1196 bytes, one for each clause that
+`src/hevc/golden_clauses.rs` names. They are valid, but no common encoder writes them: a
+generator chose their syntax elements at random, and the smallest stream that shows each
+clause was kept. Their ground truth is the decode of HM 18.0, the reference software of the
+standard; `scripts/clause-vectors.py` prints the checksums from it.
+
 ## Caveats for test authors
 
 * `irot` is present in **every** fixture with **angle 0**. Presence alone does not

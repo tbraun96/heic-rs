@@ -174,9 +174,20 @@ pub fn add_skipped(
 }
 
 /// Adds the residual of a block with `cu_transquant_bypass_flag`, which is its
-/// coefficient levels, to the prediction in `dst`.
-pub fn add_bypassed(c: &Coeffs, n: usize, bit_depth: u8, dst: &mut [u16], stride: usize) {
-    add_each(n, bit_depth, dst, stride, |at| i32::from(c[at]));
+/// coefficient levels, to the prediction in `dst`. `rotate` is `rotateCoeffs`.
+pub fn add_bypassed(
+    c: &Coeffs,
+    n: usize,
+    bit_depth: u8,
+    rotate: bool,
+    dst: &mut [u16],
+    stride: usize,
+) {
+    if rotate {
+        add_each(n, bit_depth, dst, stride, |at| i32::from(c[n * n - 1 - at]));
+    } else {
+        add_each(n, bit_depth, dst, stride, |at| i32::from(c[at]));
+    }
 }
 
 /// Adds `residual(y * n + x)` to every sample of a block.
