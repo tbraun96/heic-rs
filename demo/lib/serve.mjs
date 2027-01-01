@@ -1,5 +1,7 @@
 // A static server for site-dist that sends the headers site-dist/_headers gives "/*" (the CSP
-// above all), so local checks see what Cloudflare serves. For the e2e check only.
+// above all), so local checks see what Cloudflare serves. One directive is left out, because this
+// server speaks plain http and WebKit applies it to 127.0.0.1 too: upgrade-insecure-requests.
+// For the e2e check only.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
@@ -17,7 +19,7 @@ export function headersForAll(text) {
     if (!/^\s+\S/.test(line)) break;
     if (line.trim().startsWith('#')) continue;
     const at = line.indexOf(':');
-    out[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    out[line.slice(0, at).trim()] = line.slice(at + 1).trim().replace(/;?\s*upgrade-insecure-requests/, '');
   }
   return out;
 }

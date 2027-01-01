@@ -1,0 +1,19 @@
+ride.pack holds 90 HEIC pictures adapted from:
+
+  Digital Video Sequence "Mountain Bike"
+  Copyright (C) Neil Birkbeck
+  https://media.xiph.org/video/aomctc/test_set/a2_2k/MountainBike_1920x1080_30fps_8bit.y4m
+
+The original is licensed under the Creative Commons Attribution-ShareAlike 4.0
+International licence (CC BY-SA 4.0). These pictures are an adaptation of it and
+are offered under the same licence:
+
+  https://creativecommons.org/licenses/by-sa/4.0/
+  https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+What was changed: the first 90 frames (3 seconds) were taken, scaled from
+1920x1080 to 1280x720, converted to RGB, saved with lossy compression as one
+HEIC picture each, and joined into one file. make.sh beside this file does it.
+
+The author of the original has not endorsed this use. This licence covers
+ride.pack only; heic-rs itself is licensed under MIT OR Apache-2.0.
