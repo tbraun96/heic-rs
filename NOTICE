@@ -18,4 +18,8 @@ not x265 (GPL), and not the heic crate (AGPL). bench/encode/ measures heic-rs
 against other encoders, still265 (GPL) and libheif with x265 among them, as
 black boxes from a crate of its own that is never part of heic-rs.
 
+demo/ride/ride.pack, used by the website's speed demo and not part of the
+published crate, is adapted from the Digital Video Sequence "Mountain Bike",
+Copyright (C) Neil Birkbeck, under CC BY-SA 4.0. See demo/ride/LICENSE.txt.
+
 This crate does not grant any patent licence to the HEVC standard itself.

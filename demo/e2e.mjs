@@ -1,26 +1,29 @@
-// End-to-end check of the built site's live hero and speed demo in Chromium, served with the
+// End-to-end check of the built site's live hero and speed demo in a browser, served with the
 // site's own headers (CSP, Trusted Types). Run after GeoHarness has built the site into site-dist: node demo/e2e.mjs
-// Usage: node demo/e2e.mjs bundled|chrome   (Playwright's own Chromium, or the installed Google
-// Chrome: GitHub's ubuntu-latest is newer than Playwright 1.59 ships browsers for, and carries Chrome).
+// Usage: node demo/e2e.mjs bundled|chrome|webkit|firefox   (Playwright's own Chromium, WebKit or
+// Firefox, or the installed Google Chrome: GitHub's ubuntu-latest is newer than Playwright 1.59
+// ships browsers for, and carries Chrome; the other engines are run by hand).
 // Fails on: any demo download before the click, the hero loading before the load event, a CSP
 // violation or console error, a dialog that is not labelled, does not trap focus or close on Esc,
-// a run that does not finish, a blank pane, or any axe violation with the dialog open.
+// a run that does not finish, a blank pane, or any axe violation with the dialog open; and on what
+// e2e-ride.mjs says of the mountain bike ride.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
+import { checkRide, checkRideEdges, settled } from './e2e-ride.mjs';
 import { serve } from './lib/serve.mjs';
 
 const dist = join(import.meta.dirname, '../site-dist');
 const axe = readFileSync(join(import.meta.dirname, 'node_modules/axe-core/axe.min.js'), 'utf8');
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
-const DEMO_ONLY = /\/demo\/(modal\.mjs|lib\/runner\.mjs|worker-libheif\.mjs|libheif)/;
+const DEMO_ONLY = /\/demo\/(modal\.mjs|(ride|photo)-session\.mjs|ride\.pack|lib\/(runner|ride|pack|transport)|worker-libheif\.mjs|libheif)/;
 
-const BROWSERS = { bundled: {}, chrome: { channel: 'chrome' } };
-const launch = BROWSERS[process.argv[2]];
-if (launch === undefined) throw new Error('usage: node demo/e2e.mjs bundled|chrome');
+const BROWSERS = { bundled: [chromium, {}], chrome: [chromium, { channel: 'chrome' }], webkit: [webkit, {}], firefox: [firefox, {}] };
+const chosen = BROWSERS[process.argv[2]];
+if (chosen === undefined) throw new Error('usage: node demo/e2e.mjs bundled|chrome|webkit|firefox');
 const server = await serve(dist);
-const browser = await chromium.launch(launch);
+const browser = await chosen[0].launch(chosen[1]);
 try {
   for (const [scheme, width] of [['dark', 1440], ['light', 390]]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: scheme });
@@ -58,8 +61,11 @@ try {
       inside &&= await page.evaluate(() => document.getElementById('speed-demo').contains(document.activeElement));
     }
     check(inside, `${tag} focus stays inside the dialog`);
-    await page.waitForFunction(() => document.querySelector('[data-demo-status]').textContent.startsWith('Done.'), null, { timeout: 90000 });
-    const panes = await page.$$eval('[data-decoder]', (ps) => ps.map((p) => {
+    await checkRide(page, tag, check);
+    await page.locator('input[data-kind="photo"]').first().check();
+    check(await page.evaluate(() => document.querySelector('.ride').hidden && !document.querySelector('.photo').hidden), `${tag} the photo comparison is the second choice`);
+    await settled(page);
+    const panes = await page.$$eval('.photo [data-decoder]', (ps) => ps.map((p) => {
       const c = p.querySelector('canvas');
       const px = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data;
       return { painted: p.classList.contains('painted') && c.width > 4 && px[3] === 255,
@@ -75,19 +81,20 @@ try {
     check(problems.length === 0, `${tag} no console errors or CSP violations ${problems.join('; ')}`);
     await page.close();
   }
+  await checkRideEdges(browser, server.origin, 'ride:', check);
 } finally {
   await browser.close();
   server.close();
 }
-// axe is injected as a script, which the site's CSP rightly refuses: it runs in its own context
+// axe evaluates code the site's CSP rightly refuses: it runs in its own context
 // with CSP bypassed, on a finished run, so the checks above still see the real policy.
 async function axeWithDialogOpen(scheme, width) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme, bypassCSP: true });
   const page = await context.newPage();
   await page.goto(`${server.origin}/`, { waitUntil: 'load' });
   await page.locator('#speed-demo-open').click();
-  await page.waitForFunction(() => document.querySelector('[data-demo-status]').textContent.startsWith('Done.'), null, { timeout: 90000 });
-  await page.addScriptTag({ content: axe });
+  await settled(page);
+  await page.evaluate(`${axe};0`);
   const result = await page.evaluate(() => axe.run(document, { resultTypes: ['violations'] }));
   await context.close();
   return result.violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
