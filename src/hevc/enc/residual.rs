@@ -4,7 +4,7 @@
 use super::cabac::Writer;
 use crate::hevc::cabac::off;
 use crate::hevc::decode::residual_ctx::{SigCtx, last_ctx};
-use crate::hevc::scan::{SUB_RASTER, scan_order, sub_scan};
+use crate::hevc::scan::{scan_order, sub_scan};
 
 /// Writes the residual of one `n`x`n` block whose levels are `c`, in raster
 /// order (`c[y * n + x]`). The block must have at least one non-zero level.
@@ -53,22 +53,21 @@ fn write_n<const L: usize>(w: &mut Writer, c: &[i32], log2: usize, c_idx: usize,
     write_last(w, ax, ay, log2, c_idx);
 
     let mut csbf = [0u8; 64];
-    let raster = &SUB_RASTER[scan_idx];
     let mut c1 = 1i32;
     for i in (0..=last_sb).rev() {
         let (xs, ys) = (sb_scan[i][0] as usize, sb_scan[i][1] as usize);
         let mut infer_dc = false;
+        let mut prev = 0usize;
+        if xs + 1 < sb_n {
+            prev += csbf[ys * sb_n + xs + 1] as usize;
+        }
+        if ys + 1 < sb_n {
+            prev += 2 * csbf[(ys + 1) * sb_n + xs] as usize;
+        }
         let coded = if i < last_sb && i > 0 {
-            let mut ctx = 0usize;
-            if xs + 1 < sb_n {
-                ctx += csbf[ys * sb_n + xs + 1] as usize;
-            }
-            if ys + 1 < sb_n {
-                ctx += csbf[(ys + 1) * sb_n + xs] as usize;
-            }
             let coded = nz[i] != 0;
             w.decision(
-                off::CSBF + ctx.min(1) + if c_idx > 0 { 2 } else { 0 },
+                off::CSBF + prev.min(1) + if c_idx > 0 { 2 } else { 0 },
                 u32::from(coded),
             );
             infer_dc = true;
@@ -80,7 +79,7 @@ fn write_n<const L: usize>(w: &mut Writer, c: &[i32], log2: usize, c_idx: usize,
         if !coded {
             continue;
         }
-        let sig = SigCtx::new(&csbf, log2, c_idx, xs, ys, sb_n, scan_idx, false);
+        let sig = SigCtx::new(prev, log2, c_idx > 0, xs + ys == 0, scan_idx, false);
         let mut pos = [0u8; 16];
         let mut num = 0usize;
         let mut first = 16usize;
@@ -92,10 +91,7 @@ fn write_n<const L: usize>(w: &mut Writer, c: &[i32], log2: usize, c_idx: usize,
         for m in (0..first).rev() {
             let significant = (nz[i] >> m) & 1 != 0;
             if m > 0 || !infer_dc {
-                w.decision(
-                    off::SIG + sig.at(m, raster[m] as usize),
-                    u32::from(significant),
-                );
+                w.decision(off::SIG + sig.at(m), u32::from(significant));
                 if significant {
                     infer_dc = false;
                 }

@@ -3,6 +3,7 @@
 
 use super::reference::*;
 use super::*;
+use crate::hevc::transform::stages::{self, AddTo};
 use core::f64::consts::PI;
 
 #[test]
@@ -130,21 +131,70 @@ fn dc_only_coefficient_gives_a_flat_residual() {
     }
 }
 
+/// What adding the residual `r` to the prediction `pred` gives, for the
+/// `n`x`n` block at the start of a plane with rows of 40 samples.
+fn added(pred: &[u16], r: &[i32], n: usize, bit_depth: u8) -> Vec<u16> {
+    let mut out = pred.to_vec();
+    for (at, &r) in r.iter().enumerate() {
+        let v = &mut out[at / n * 40 + at % n];
+        *v = (i32::from(*v) + r).clamp(0, (1 << bit_depth) - 1) as u16;
+    }
+    out
+}
+
 #[test]
-fn transform_skip_matches_reference() {
+fn residuals_are_added_to_the_prediction_at_every_depth() {
     let mut rng = Rng::new(0x9E37_79B9);
-    for &n in &[4usize, 8, 16, 32] {
-        for &bit_depth in &[8u8, 10] {
-            for &rotate in &[false, true] {
-                for _ in 0..50 {
-                    let d: Vec<i32> = (0..n * n).map(|_| rng.coeff()).collect();
-                    let expected = ref_skip(&d, n, bit_depth, rotate);
-                    let mut got = d.clone();
-                    transform_skip(&mut got, n, bit_depth, rotate);
-                    assert_eq!(got, expected, "n={n} bd={bit_depth} rot={rotate}");
-                }
+    for round in 0..3000 {
+        let n = 4usize << (round % 4);
+        let bit_depth = 8 + (round / 4 % 9) as u8;
+        let (rows, cols) = match round % 3 {
+            0 => (1, 1),
+            1 => (4, 4),
+            _ => (
+                1 + rng.next_u32() as usize % n,
+                1 + rng.next_u32() as usize % n,
+            ),
+        };
+        let small = rng.next_u32() % 2 == 0;
+        let mut c = [0i16; 1024];
+        for (at, c) in c.iter_mut().enumerate().take(n * n) {
+            if at / n < rows && at % n < cols {
+                *c = (rng.coeff() >> if small { 7 } else { 0 }) as i16;
             }
         }
+        let d: Vec<i32> = c[..n * n].iter().map(|&v| i32::from(v)).collect();
+        let pred: Vec<u16> = (0..40 * 32)
+            .map(|_| (rng.next_u32() & ((1 << bit_depth) - 1)) as u16)
+            .collect();
+        let (dst7, rotate) = (n == 4 && round % 8 == 0, round % 16 < 8);
+        let what = format!("n={n} bd={bit_depth} rows={rows} cols={cols}");
+
+        let mut got = pred.clone();
+        add_inverse(&c, n, dst7, bit_depth, (rows, cols), &mut got, 40);
+        let r = ref_inverse(&d, n, dst7.into(), bit_depth);
+        let want = added(&pred, &r, n, bit_depth);
+        assert_eq!(got, want, "transformed {what}");
+
+        // The version in lanes, which only some targets use.
+        let mut got = pred.clone();
+        let max = ((1u32 << bit_depth) - 1) as u16;
+        let to = &mut AddTo {
+            dst: &mut got,
+            stride: 40,
+            max,
+        };
+        stages::inverse(&c, n, dst7, 20 - u32::from(bit_depth), (rows, cols), to);
+        assert_eq!(got, want, "transformed in lanes {what}");
+
+        let mut got = pred.clone();
+        add_skipped(&c, n, bit_depth, rotate, &mut got, 40);
+        let r = ref_skip(&d, n, bit_depth, rotate);
+        assert_eq!(got, added(&pred, &r, n, bit_depth), "skipped {what}");
+
+        let mut got = pred.clone();
+        add_bypassed(&c, n, bit_depth, &mut got, 40);
+        assert_eq!(got, added(&pred, &d, n, bit_depth), "bypassed {what}");
     }
 }
 
@@ -165,10 +215,5 @@ fn invalid_arguments_leave_the_block_untouched() {
             &original[..len],
             "inverse n={n} tr={tr} bd={bd} len={len}"
         );
-    }
-    for &(n, bd, len) in &[(5usize, 8u8, 64usize), (8, 7, 64), (8, 17, 64), (8, 8, 63)] {
-        let mut c = original[..len].to_vec();
-        transform_skip(&mut c, n, bd, false);
-        assert_eq!(c, &original[..len], "skip n={n} bd={bd} len={len}");
     }
 }

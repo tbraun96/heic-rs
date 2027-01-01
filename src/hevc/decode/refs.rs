@@ -2,147 +2,154 @@
 
 use super::state::Dec;
 use crate::hevc::intra::Refs;
+use crate::hevc::picture::Plane;
+
+/// The runs of reference samples of a block, in the order [`Refs`] holds them:
+/// below the left neighbour, left, the corner, above, and right of that.
+const RUNS: usize = 5;
 
 /// Collects the neighbouring samples of a transform block into `r` and
 /// substitutes the unavailable ones.
 ///
 /// `x` and `y` are in the coordinates of component `c_idx`, `n` is `nTbS`.
 /// Every one of the `4 * n + 1` reference samples is written, whatever `r`
-/// held. It is filled in place rather than returned, which the compiler does
-/// by copying the 266-byte struct out of this function on every block.
+/// held.
 ///
-/// `Dec::available` reads its argument only through `z`, which is indexed in
-/// minimum transform blocks, and through the CTB address, which is coarser
-/// still. Every reference sample inside one minimum transform block therefore
-/// gets the same answer, so the three runs — left column, corner, top row —
-/// are walked one such block at a time: one clause 6.4.1 derivation per
-/// block, and the samples of an available block copied as a run rather than
-/// addressed one by one.
+/// The `n` samples of a run touch the block across one side of a square of
+/// the same size on the same grid, or of two such squares one beside the
+/// other where chroma is half as wide as it is high. The z-scan order runs
+/// through such a square without leaving it, so it is before the block or
+/// after it as a whole, and it is in one coding tree block and so in one
+/// slice and tile: clause 6.4.1 has one answer for the run, but for the part
+/// of it outside the picture.
 pub fn gather_refs(d: &Dec<'_>, x: usize, y: usize, n: usize, c_idx: usize, r: &mut Refs) {
-    let (sw, sh) = if c_idx == 0 {
-        (1usize, 1usize)
+    let (sub, depth) = if c_idx == 0 {
+        ((1, 1), d.sps.bit_depth_y)
     } else {
-        (d.sps.sub_w, d.sps.sub_h)
+        ((d.sps.sub_w, d.sps.sub_h), d.sps.bit_depth_c)
     };
     let plane = match c_idx {
         0 => &d.pic.y,
         1 => &d.pic.cb,
         _ => &d.pic.cr,
     };
-    let bit_depth = if c_idx == 0 {
-        d.sps.bit_depth_y
-    } else {
-        d.sps.bit_depth_c
+    let at = (x * sub.0, y * sub.1);
+    // How many of the `n` samples from `(x, y)` down or to the right there are.
+    let count = |x: usize, y: usize, ahead: usize| {
+        if ahead > 0 && d.near.available(at, x * sub.0, y * sub.1) {
+            ahead.min(n)
+        } else {
+            0
+        }
     };
-    let (xc, yc) = (x * sw, y * sh);
-    let near = d.neighbourhood(xc, yc);
-    let total = 4 * n + 1;
-    let (stride, data) = (plane.stride, plane.data.as_slice());
+    // A block that starts right of or below the picture has no neighbours in
+    // the plane (reported by s17sh70x2jfl031ag against 0.1.3).
+    let (inside_x, inside_y) = (x <= plane.width, y <= plane.height);
+    let down = |y: usize| {
+        if x > 0 && inside_x {
+            count(x - 1, y, plane.height.saturating_sub(y))
+        } else {
+            0
+        }
+    };
+    let along = |x: usize| {
+        if y > 0 && inside_y {
+            count(x, y - 1, plane.width.saturating_sub(x))
+        } else {
+            0
+        }
+    };
+    let corner = x > 0
+        && y > 0
+        && inside_x
+        && inside_y
+        && d.near.available(at, (x - 1) * sub.0, (y - 1) * sub.1);
+    let counts = [
+        down(y + n),
+        down(y),
+        usize::from(corner),
+        along(x),
+        along(x + n),
+    ];
     r.n = n;
-    let mut avail = [false; 129];
-    // One minimum transform block spans this many samples of this component
-    // along each axis; never zero, as `sub_w` and `sub_h` are 1 or 2 and the
-    // minimum transform block is at least 4 luma samples wide.
-    let min_tb = 1usize << d.geo.min_tb_log2;
-    let (step_x, step_y) = ((min_tb / sw).max(1), (min_tb / sh).max(1));
-    let mut all = true;
-    // The column left of the block and the row above it exist only inside the plane. A block that
-    // starts right of or below the picture has no samples there to read: unavailable, as a
-    // column below the plane already was (reported by s17sh70x2jfl031ag against 0.1.3).
-    let left_in = x > 0 && x - 1 < plane.width;
-    let above_in = y > 0 && y - 1 < plane.height;
+    match n {
+        4 => gather_n::<4>(plane, x, y, &counts, r),
+        8 => gather_n::<8>(plane, x, y, &counts, r),
+        16 => gather_n::<16>(plane, x, y, &counts, r),
+        _ => gather_n::<32>(plane, x, y, &counts, r),
+    }
+    if counts != [n, n, 1, n, n] {
+        substitute_runs(r, n, &counts, depth);
+    }
+}
 
-    // Index 0 is p[-1][2n-1] and index 2n-1 is p[-1][0]: the left column,
-    // walked downwards from the block's top edge.
-    if left_in {
-        let col = x - 1;
-        let mut k = 0;
-        while k < 2 * n {
-            let yy = y + k;
-            if yy >= plane.height {
-                all = false;
-                break;
+/// Copies the samples that `counts` says each run has.
+fn gather_n<const N: usize>(
+    plane: &Plane,
+    x: usize,
+    y: usize,
+    counts: &[usize; RUNS],
+    r: &mut Refs,
+) {
+    let (st, data) = (plane.stride, &plane.data[..]);
+    let (left, top) = r.buf.split_at_mut(2 * N);
+    let (below, left) = left.split_at_mut(N);
+    for (run, y, &count) in [(below, y + N, &counts[0]), (left, y, &counts[1])] {
+        if count > 0 {
+            // `p[-1][y]` from the last entry of the run back.
+            let column = data[y * st + x - 1..].chunks(st).take(count);
+            for (o, row) in run[..N].iter_mut().rev().zip(column) {
+                *o = row[0];
             }
-            if near.available(col * sw, yy * sh) {
-                let end = (yy + step_y).min(plane.height).min(y + 2 * n);
-                for (j, yj) in (yy..end).enumerate() {
-                    r.buf[2 * n - 1 - k - j] = data[yj * stride + col];
-                }
-                mark(&mut avail, 2 * n - k - (end - yy), end - yy);
-            } else {
-                all = false;
-            }
-            k += step_y;
         }
-    } else {
-        all = false;
     }
-
-    // Index 2n is the corner p[-1][-1].
-    if left_in && above_in && near.available((x - 1) * sw, (y - 1) * sh) {
-        r.buf[2 * n] = data[(y - 1) * stride + x - 1];
-        avail[2 * n] = true;
-    } else {
-        all = false;
+    let above = y.wrapping_sub(1).wrapping_mul(st);
+    if counts[2] > 0 {
+        top[0] = data[above + x - 1];
     }
-
-    // Indices 2n+1 ..= 4n are p[0][-1] ..= p[2n-1][-1]: the top row.
-    if above_in {
-        let row = (y - 1) * stride;
-        let mut k = 0;
-        while k < 2 * n {
-            let xx = x + k;
-            if xx >= plane.width {
-                all = false;
-                break;
-            }
-            if near.available(xx * sw, (y - 1) * sh) {
-                let end = (xx + step_x).min(plane.width).min(x + 2 * n);
-                let i0 = 2 * n + 1 + k;
-                copy_run(&mut r.buf[i0..], &data[row + xx..row + end]);
-                mark(&mut avail, i0, end - xx);
-            } else {
-                all = false;
-            }
-            k += step_x;
+    for (at, x, &count) in [(1, x, &counts[3]), (1 + N, x + N, &counts[4])] {
+        if count == N {
+            top[at..][..N].copy_from_slice(&data[above + x..][..N]);
+        } else if count > 0 {
+            top[at..][..count].copy_from_slice(&data[above + x..][..count]);
         }
+    }
+}
+
+/// Reference sample substitution (clause 8.4.4.2.2): an unavailable sample
+/// takes the value of the one before it, and the unavailable ones at the start
+/// that of the first available one.
+#[inline(never)]
+fn substitute_runs(r: &mut Refs, n: usize, counts: &[usize; RUNS], bit_depth: u8) {
+    let total = 4 * n + 1;
+    // The left runs are held from their far end, so what they lack is in front.
+    let ranges = [
+        (n - counts[0], n),
+        (2 * n - counts[1], 2 * n),
+        (2 * n, 2 * n + counts[2]),
+        (2 * n + 1, 2 * n + 1 + counts[3]),
+        (3 * n + 1, 3 * n + 1 + counts[4]),
+    ];
+    let mut done = 0;
+    for (start, end) in ranges.into_iter().filter(|(start, end)| start < end) {
+        let v = if done == 0 {
+            r.buf[start]
+        } else {
+            r.buf[done - 1]
+        };
+        r.buf[done..start].fill(v);
+        done = end;
+    }
+    let v = if done == 0 {
+        1u16 << (bit_depth - 1)
     } else {
-        all = false;
-    }
-
-    if !all {
-        substitute(r, &avail, total, bit_depth);
-    }
+        r.buf[done - 1]
+    };
+    r.buf[done..total].fill(v);
 }
 
-// A run is the samples of one minimum transform block: two, four or eight as a rule. A loop over
-// them, or a copy or fill of a length known only at run time, becomes a call to `memcpy` or
-// `memset`, which for so few samples is all call overhead; a length the compiler knows is a move or
-// two of its own.
-
-/// Copies the run `src` to the start of `dst`.
-#[inline(always)]
-fn copy_run(dst: &mut [u16], src: &[u16]) {
-    match src.len() {
-        2 => dst[..2].copy_from_slice(&src[..2]),
-        4 => dst[..4].copy_from_slice(&src[..4]),
-        8 => dst[..8].copy_from_slice(&src[..8]),
-        len => dst[..len].copy_from_slice(src),
-    }
-}
-
-/// Marks the `len` reference samples from index `at` available.
-#[inline(always)]
-fn mark(avail: &mut [bool; 129], at: usize, len: usize) {
-    match len {
-        2 => avail[at..at + 2].copy_from_slice(&[true; 2]),
-        4 => avail[at..at + 4].copy_from_slice(&[true; 4]),
-        8 => avail[at..at + 8].copy_from_slice(&[true; 8]),
-        _ => avail[at..at + len].fill(true),
-    }
-}
-
-/// Reference sample substitution (clause 8.4.4.2.2).
+/// [`substitute_runs`] with the availability of every sample on its own, as
+/// the encoder keeps it.
 pub(in crate::hevc) fn substitute(r: &mut Refs, avail: &[bool; 129], total: usize, bit_depth: u8) {
     if avail[..total].iter().all(|&a| !a) {
         let mid = 1u16 << (bit_depth - 1);
@@ -161,6 +168,39 @@ pub(in crate::hevc) fn substitute(r: &mut Refs, avail: &[bool; 129], total: usiz
             last = *v;
         } else {
             *v = last;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whole_runs_are_substituted_as_single_samples_are() {
+        for n in [4usize, 8, 16, 32] {
+            for pick in 0..3u32.pow(5) {
+                let part = |i: u32, full: usize| match pick / 3u32.pow(i) % 3 {
+                    0 => 0,
+                    1 => full.div_ceil(2),
+                    _ => full,
+                };
+                let counts = [part(0, n), part(1, n), part(2, 1), part(3, n), part(4, n)];
+                let mut avail = [false; 129];
+                avail[n - counts[0]..n].fill(true);
+                avail[2 * n - counts[1]..2 * n].fill(true);
+                avail[2 * n..2 * n + counts[2]].fill(true);
+                avail[2 * n + 1..2 * n + 1 + counts[3]].fill(true);
+                avail[3 * n + 1..3 * n + 1 + counts[4]].fill(true);
+                let mut a = Refs::new(n);
+                for (i, v) in a.buf.iter_mut().enumerate() {
+                    *v = i as u16 + 1;
+                }
+                let mut b = a.clone();
+                substitute(&mut a, &avail, 4 * n + 1, 10);
+                substitute_runs(&mut b, n, &counts, 10);
+                assert_eq!(a.buf, b.buf, "n {n}, counts {counts:?}");
+            }
         }
     }
 }

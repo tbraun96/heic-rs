@@ -1,6 +1,6 @@
 //! Transform tree and transform unit parsing (clauses 7.3.8.8 and 7.3.8.10).
 
-use super::recon::reconstruct;
+use super::recon::{Residual, reconstruct};
 use super::residual::residual_coding;
 use super::state::Dec;
 use crate::hevc::cabac::off;
@@ -125,12 +125,12 @@ fn transform_unit(
     d.pic
         .mark_edge(x0, y0, 1 << log2_size, edge::VER | edge::HOR);
     let mode_y = d.mode_at(x0, y0);
-    if cbf_luma {
-        let ts = residual_coding(d, log2_size, 0, mode_y)?;
-        reconstruct(d, x0, y0, log2_size, 0, mode_y, true, ts)?;
+    let residual = if cbf_luma {
+        residual_coding(d, log2_size, 0, mode_y)?
     } else {
-        reconstruct(d, x0, y0, log2_size, 0, mode_y, false, false)?;
-    }
+        Residual::None
+    };
+    reconstruct(d, x0, y0, log2_size, 0, mode_y, residual);
     if chroma_here {
         let mode_c = d.mode_c[if d.cat == 3 && d.intra_split {
             blk_idx
@@ -147,12 +147,12 @@ fn transform_unit(
                     d.cbf_cr[cbf_depth_c][t]
                 };
                 let y = cy + (t << log2_c);
-                if cbf {
-                    let ts = residual_coding(d, log2_c, c, mode_c)?;
-                    reconstruct(d, cx, y, log2_c, c, mode_c, true, ts)?;
+                let residual = if cbf {
+                    residual_coding(d, log2_c, c, mode_c)?
                 } else {
-                    reconstruct(d, cx, y, log2_c, c, mode_c, false, false)?;
-                }
+                    Residual::None
+                };
+                reconstruct(d, cx, y, log2_c, c, mode_c, residual);
             }
         }
     }

@@ -6,6 +6,7 @@ mod sao;
 pub use deblock::deblock;
 pub use sao::sao;
 
+use crate::hevc::picture::flags;
 use alloc::vec::Vec;
 
 /// Sample adaptive offset parameters for one component of one CTB.
@@ -103,6 +104,13 @@ impl FilterInfo {
             return false;
         }
         true
+    }
+
+    /// True when the in-loop filters must leave a coding unit alone, by its
+    /// [`flags`].
+    #[inline]
+    pub fn exempt(&self, f: u8) -> bool {
+        f & flags::TQ_BYPASS != 0 || (f & flags::PCM != 0 && self.pcm_loop_filter_disabled)
     }
 
     /// CTB raster address covering luma position `(x, y)`.

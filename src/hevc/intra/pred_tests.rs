@@ -115,7 +115,7 @@ fn xs(state: &mut u32) -> u32 {
     x
 }
 
-fn rnd_refs(n: usize, bd: u8, seed: u32) -> Refs {
+pub(in crate::hevc::intra) fn rnd_refs(n: usize, bd: u8, seed: u32) -> Refs {
     let (mut s, mut r) = (seed | 1, Refs::new(n));
     let mask = (1u32 << bd) - 1;
     r.set_top(-1, (xs(&mut s) & mask) as u16);
@@ -140,10 +140,18 @@ fn flat(n: usize, v: u16) -> Refs {
 fn matches_reference_everywhere() {
     let mut seed = 0x1234_5678u32;
     for &n in &[4usize, 8, 16, 32] {
-        for &bd in &[8u8, 10] {
+        for &bd in &[8u8, 10, 11, 12, 16] {
             for &c in &[0usize, 1] {
-                for mode in 0u8..=34 {
-                    let r = rnd_refs(n, bd, xs(&mut seed));
+                for mode in 0u8..70 {
+                    let (mode, ends) = (mode % 35, mode >= 35);
+                    let mut r = rnd_refs(n, bd, xs(&mut seed));
+                    if ends {
+                        // Only the least and the largest sample: the largest sums.
+                        let max = ((1u32 << bd) - 1) as u16;
+                        r.buf
+                            .iter_mut()
+                            .for_each(|v| *v = if *v % 4 == 0 { 0 } else { max });
+                    }
                     let (st, mut out) = (n + 3, vec![0u16; (n + 3) * n]);
                     predict(&r, mode, c, bd, &mut out, st);
                     let e = refer(&r, mode, c, bd);

@@ -3,7 +3,7 @@
 use super::Geometry;
 use crate::hevc::ps::{Pps, Sps};
 
-fn sps(width: usize, height: usize, log2_ctb: usize) -> Sps {
+pub(in crate::hevc::decode) fn sps(width: usize, height: usize, log2_ctb: usize) -> Sps {
     Sps {
         id: 0,
         separate_colour_plane: false,
@@ -105,77 +105,6 @@ fn explicit_tile_spacing_uses_the_signalled_widths() {
     assert_eq!(g.tile_id[0], 0);
     assert_eq!(g.tile_id[1], 1);
     assert_eq!(g.tile_id[6], 2);
-}
-
-#[test]
-fn z_scan_addresses_increase_along_the_quad_tree_order() {
-    let s = sps(64, 64, 6); // one 64x64 coding tree block
-    let p = Pps {
-        num_tile_cols: 1,
-        num_tile_rows: 1,
-        uniform_spacing: true,
-        ..Default::default()
-    };
-    let g = Geometry::new(&s, &p).expect("geometry");
-    // Within one CTB the z order visits quadrants top left, top right,
-    // bottom left, bottom right.
-    assert_eq!(g.z(0, 0), 0);
-    assert_eq!(g.z(4, 0), 1);
-    assert_eq!(g.z(0, 4), 2);
-    assert_eq!(g.z(4, 4), 3);
-    assert_eq!(g.z(32, 0), 64);
-    assert_eq!(g.z(0, 32), 128);
-    assert_eq!(g.z(32, 32), 192);
-    let mut seen = vec![false; 256];
-    for y in (0..64).step_by(4) {
-        for x in (0..64).step_by(4) {
-            let z = g.z(x, y) as usize;
-            assert!(!seen[z]);
-            seen[z] = true;
-        }
-    }
-}
-
-/// Every `MinTbAddrZs` is what clause 6.5.2 computes for it bit by bit, for
-/// pictures that do not fill their last coding tree blocks, with and without
-/// tiles, at every coding tree block size.
-#[test]
-fn z_scan_addresses_match_the_clause_bit_by_bit() {
-    for (width, height, log2_ctb, cols, rows) in [
-        (200, 120, 4, 1, 1),
-        (200, 120, 5, 3, 2),
-        (264, 72, 6, 2, 1),
-        (64, 64, 6, 1, 1),
-        (8, 8, 4, 1, 1),
-    ] {
-        let s = sps(width, height, log2_ctb);
-        let p = Pps {
-            num_tile_cols: cols,
-            num_tile_rows: rows,
-            uniform_spacing: true,
-            ..Default::default()
-        };
-        let g = Geometry::new(&s, &p).expect("geometry");
-        let shift = log2_ctb - s.log2_min_tb;
-        for y in 0..g.min_tb_h {
-            for x in 0..g.min_tb_w {
-                let ctb_rs = g.w_ctbs * ((y << s.log2_min_tb) >> log2_ctb)
-                    + ((x << s.log2_min_tb) >> log2_ctb);
-                let mut want = g.rs_to_ts[ctb_rs] << (shift * 2);
-                for i in 0..shift {
-                    let m = 1usize << i;
-                    let mm = (m * m) as u32;
-                    want += if x & m != 0 { mm } else { 0 };
-                    want += if y & m != 0 { 2 * mm } else { 0 };
-                }
-                assert_eq!(
-                    g.zs[y * g.min_tb_w + x],
-                    want,
-                    "{width}x{height}, ({x}, {y})"
-                );
-            }
-        }
-    }
 }
 
 #[test]

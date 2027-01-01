@@ -1,4 +1,4 @@
-//! Tile geometry and the raster, tile and z-scan address conversions (6.5).
+//! Tile geometry and the raster and tile scan address conversions (6.5).
 
 use crate::hevc::error::{Error, Result};
 use crate::hevc::ps::{Pps, Sps};
@@ -29,14 +29,6 @@ pub struct Geometry {
     pub ts_to_rs: Vec<u32>,
     /// `TileId[]`, indexed by CTB *raster* address.
     pub tile_id: Vec<u16>,
-    /// `MinTbAddrZs[]`, indexed by `y * min_tb_w + x` in minimum transform blocks.
-    pub zs: Vec<u32>,
-    /// Picture width in minimum transform blocks.
-    pub min_tb_w: usize,
-    /// Picture height in minimum transform blocks.
-    pub min_tb_h: usize,
-    /// `MinTbLog2SizeY`.
-    pub min_tb_log2: usize,
 }
 
 impl Geometry {
@@ -80,32 +72,6 @@ impl Geometry {
             ts_to_rs[ts] = rs as u32;
             tile_id[rs] = (ty * cols + tx) as u16;
         }
-        let min_tb_log2 = sps.log2_min_tb;
-        let min_tb_w = sps.width.div_ceil(1 << min_tb_log2);
-        let min_tb_h = sps.height.div_ceil(1 << min_tb_log2);
-        let shift = sps.log2_ctb - min_tb_log2;
-        // The z-scan offset of a minimum transform block inside its coding
-        // tree block is the sum of one term per bit of its position there:
-        // `m * m` for bit `m` of x, `2 * m * m` for bit `m` of y. Each sum is
-        // worked out once for every position along each axis.
-        let mask = (1usize << shift) - 1;
-        let spread = |v: usize, weight: u32| -> u32 {
-            (0..shift)
-                .filter(|&i| v & (1 << i) != 0)
-                .map(|i| weight << (2 * i))
-                .sum()
-        };
-        let zx: Vec<u32> = (0..=mask).map(|x| spread(x, 1)).collect();
-        let zy: Vec<u32> = (0..=mask).map(|y| spread(y, 2)).collect();
-        let mut zs = vec![0u32; min_tb_w * min_tb_h];
-        for (y, row) in zs.chunks_exact_mut(min_tb_w.max(1)).enumerate() {
-            let ctb_row = w_ctbs * ((y << min_tb_log2) >> sps.log2_ctb);
-            let oy = zy[y & mask];
-            for (x, v) in row.iter_mut().enumerate() {
-                let ctb_rs = ctb_row + ((x << min_tb_log2) >> sps.log2_ctb);
-                *v = (rs_to_ts[ctb_rs] << (shift * 2)) + oy + zx[x & mask];
-            }
-        }
         Ok(Geometry {
             w_ctbs,
             h_ctbs,
@@ -116,28 +82,7 @@ impl Geometry {
             rs_to_ts,
             ts_to_rs,
             tile_id,
-            zs,
-            min_tb_w,
-            min_tb_h,
-            min_tb_log2,
         })
-    }
-
-    /// `MinTbAddrZs` for luma position `(x, y)`, or `u32::MAX` outside the picture.
-    #[inline]
-    pub fn z(&self, x: usize, y: usize) -> u32 {
-        let xi = x >> self.min_tb_log2;
-        let yi = y >> self.min_tb_log2;
-        if xi >= self.min_tb_w || yi >= self.min_tb_h {
-            return u32::MAX;
-        }
-        self.zs[yi * self.min_tb_w + xi]
-    }
-
-    /// CTB raster address covering luma position `(x, y)`.
-    #[inline]
-    pub fn ctb_rs(&self, x: usize, y: usize) -> usize {
-        (y >> self.ctb_log2) * self.w_ctbs + (x >> self.ctb_log2)
     }
 }
 
@@ -172,4 +117,4 @@ fn spacing(total: usize, n: usize, uniform: bool, explicit: &[usize]) -> Result<
 
 #[cfg(test)]
 #[path = "geom_tests.rs"]
-mod tests;
+pub(super) mod tests;
