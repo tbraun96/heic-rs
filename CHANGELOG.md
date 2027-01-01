@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Performance
 
-- The HEVC decoder takes about half the time, natively and in WebAssembly, with every output byte
-  unchanged and still without `unsafe`. Entropy decoding keeps its state in registers for a whole
+- The HEVC decoder is 1.6 to 2.0 times as fast in WebAssembly with SIMD and 1.5 to 1.7 times natively
+  on one thread, on 1280x720 pictures on GitHub's machines, with the decoded pixels unchanged and
+  still without `unsafe`. Entropy decoding keeps its state in registers for a whole
   block; the residual is added to the picture as it is worked out; neighbour availability is settled
   once per coding tree block; intra prediction uses 16-bit sums up to ten bits deep; deblocking works
   on four lines at a time; and SAO filters a row of coding tree blocks through a strip buffer instead
