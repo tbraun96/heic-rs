@@ -119,7 +119,7 @@ tall image.
 | `std` | yes | the `io` module, and `std::error::Error` for `Error` |
 | `parallel` | yes | decodes grid tiles and converts colour on a `rayon` pool; implies `std` |
 
-`rayon`, which `parallel` pulls in, is the crate's only dependency; it and everything under it are
+`rayon`, which `parallel` pulls in, is the crate's only direct dependency; it and everything under it are
 MIT OR Apache-2.0. It changes *when* a sample is computed rather than what it is, and
 `tests/parallel.rs` asserts byte-identical output across thread counts and every pixel layout. Turn
 it off and the crate keeps working, one thread at a time, at the serial numbers
@@ -131,7 +131,7 @@ The core is `no_std` + `alloc`. Turn off default features to drop `std`, the `io
 
 ```toml
 [dependencies]
-heic-rs = { version = "0.2", default-features = false }
+heic-rs = { version = "=0.2.1", default-features = false }
 ```
 
 CI checks the wasm target on every push:
