@@ -33,10 +33,10 @@ pub fn gather_refs(d: &Dec<'_>, x: usize, y: usize, n: usize, c_idx: usize, r: &
         1 => &d.pic.cb,
         _ => &d.pic.cr,
     };
-    let near = d.neighbourhood(x * sub.0, y * sub.1);
+    let at = (x * sub.0, y * sub.1);
     // How many of the `n` samples from `(x, y)` down or to the right there are.
     let count = |x: usize, y: usize, ahead: usize| {
-        if ahead > 0 && near.available(x * sub.0, y * sub.1) {
+        if ahead > 0 && d.near.available(at, x * sub.0, y * sub.1) {
             ahead.min(n)
         } else {
             0
@@ -59,8 +59,11 @@ pub fn gather_refs(d: &Dec<'_>, x: usize, y: usize, n: usize, c_idx: usize, r: &
             0
         }
     };
-    let corner =
-        x > 0 && y > 0 && inside_x && inside_y && near.available((x - 1) * sub.0, (y - 1) * sub.1);
+    let corner = x > 0
+        && y > 0
+        && inside_x
+        && inside_y
+        && d.near.available(at, (x - 1) * sub.0, (y - 1) * sub.1);
     let counts = [
         down(y + n),
         down(y),

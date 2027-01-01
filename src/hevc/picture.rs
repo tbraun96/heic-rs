@@ -159,18 +159,34 @@ impl Picture {
         }
     }
 
-    /// Fills a rectangular region of a per-4x4 array with `value`.
-    pub fn fill4(arr: &mut [u8], w: usize, x: usize, y: usize, size: usize, value: u8) {
-        let x0 = x >> 2;
-        let y0 = y >> 2;
-        let n = size >> 2;
-        for j in 0..n {
-            let row = (y0 + j) * w;
-            for i in 0..n {
-                if let Some(s) = arr.get_mut(row + x0 + i) {
-                    *s = value;
-                }
-            }
+    /// Sets the entries of a per-4x4 array that the `size` x `size` block at
+    /// `(x, y)` covers; `w` is the length of a row. What of the block is
+    /// outside the array is left out.
+    #[inline]
+    pub fn fill4<T: Copy>(arr: &mut [T], w: usize, x: usize, y: usize, size: usize, value: T) {
+        let first = (y >> 2) * w + (x >> 2);
+        let Some(arr) = arr.get_mut(first..) else {
+            return;
+        };
+        // Rows of a length known beforehand are stored rather than filled in
+        // by a call.
+        match size {
+            4 => fill_rows::<T, 1>(arr, w, value),
+            8 => fill_rows::<T, 2>(arr, w, value),
+            16 => fill_rows::<T, 4>(arr, w, value),
+            32 => fill_rows::<T, 8>(arr, w, value),
+            _ => fill_rows::<T, 16>(arr, w, value),
+        }
+    }
+}
+
+/// Sets `N` entries in each of `N` rows, `w` apart.
+#[inline(always)]
+fn fill_rows<T: Copy, const N: usize>(arr: &mut [T], w: usize, value: T) {
+    for row in arr.chunks_mut(w).take(N) {
+        match row.first_chunk_mut::<N>() {
+            Some(row) => *row = [value; N],
+            None => row.fill(value),
         }
     }
 }

@@ -2,6 +2,7 @@
 //! residual parsers.
 
 use super::geom::Geometry;
+use super::near::Near;
 use crate::hevc::cabac::Cabac;
 use crate::hevc::filter::{FilterInfo, chroma_qp_from_luma};
 use crate::hevc::picture::Picture;
@@ -38,6 +39,8 @@ pub struct Dec<'a> {
     pub log2_qg: usize,
     /// `Log2MinCuChromaQpOffsetSize`.
     pub log2_cqg: usize,
+    /// What is around the coding tree block being decoded.
+    pub near: Near,
     /// Raster address of the coding tree block being decoded.
     pub ctb_rs: usize,
     /// `qPY_PRED` for the current quantization group.
@@ -80,57 +83,18 @@ pub struct Dec<'a> {
     pub stat_coeff: [i32; 4],
 }
 
-/// A block as clause 6.4.1 compares its neighbours with it
-/// ([`Dec::neighbourhood`]): what does not depend on the neighbour, worked
-/// out once for all of a block's.
-pub struct Neighbourhood<'g> {
-    geo: &'g Geometry,
-    slice_addr: &'g [u32],
-    width: usize,
-    height: usize,
-    /// The block's address in z-scan order.
-    z: u32,
-    /// The raster address of its coding tree block.
-    ctb: usize,
-}
-
-impl Neighbourhood<'_> {
-    /// [`Dec::available`] of the block covering `(xn, yn)`. A neighbour in
-    /// the same coding tree block is in the same tile and slice.
-    #[inline]
-    pub fn available(&self, xn: usize, yn: usize) -> bool {
-        if xn >= self.width || yn >= self.height || self.geo.z(xn, yn) > self.z {
-            return false;
-        }
-        let a = self.geo.ctb_rs(xn, yn);
-        a == self.ctb
-            || (self.geo.tile_id[a] == self.geo.tile_id[self.ctb]
-                && self.slice_addr[a] == self.slice_addr[self.ctb])
-    }
-}
-
 impl<'a> Dec<'a> {
-    /// True when the block covering `(xn, yn)` is available for prediction
-    /// from the block at `(xc, yc)` (clause 6.4.1).
-    pub fn available(&self, xc: usize, yc: usize, xn: isize, yn: isize) -> bool {
-        if xn < 0 || yn < 0 {
-            return false;
-        }
-        self.neighbourhood(xc, yc)
-            .available(xn as usize, yn as usize)
+    /// True when the block left of the one at `(x, y)` is available for
+    /// prediction from it (clause 6.4.1).
+    #[inline]
+    pub fn left_available(&self, x: usize, y: usize) -> bool {
+        self.near.available((x, y), x.wrapping_sub(1), y)
     }
 
-    /// The block at `(xc, yc)` as [`Self::available`] compares its
-    /// neighbours with it, for asking about many of them.
-    pub fn neighbourhood(&self, xc: usize, yc: usize) -> Neighbourhood<'_> {
-        Neighbourhood {
-            geo: self.geo,
-            slice_addr: &self.fi.slice_addr,
-            width: self.sps.width,
-            height: self.sps.height,
-            z: self.geo.z(xc, yc),
-            ctb: self.geo.ctb_rs(xc, yc),
-        }
+    /// True when the block above the one at `(x, y)` is.
+    #[inline]
+    pub fn above_available(&self, x: usize, y: usize) -> bool {
+        self.near.available((x, y), x, y.wrapping_sub(1))
     }
 
     /// `IntraPredModeY` recorded for luma position `(x, y)`.
@@ -147,16 +111,15 @@ impl<'a> Dec<'a> {
         } else {
             self.qp_last
         };
-        let a = if self.available(x, y, x as isize - 1, y as isize)
-            && self.geo.ctb_rs(x - 1, y) == self.geo.ctb_rs(x, y)
-        {
+        // Only from within the coding tree block, where the blocks on the left
+        // and above are always there already.
+        let mask = (1usize << self.sps.log2_ctb) - 1;
+        let a = if x & mask != 0 {
             self.pic.qp_y[self.pic.idx4(x - 1, y)] as i32
         } else {
             prev
         };
-        let b = if self.available(x, y, x as isize, y as isize - 1)
-            && self.geo.ctb_rs(x, y - 1) == self.geo.ctb_rs(x, y)
-        {
+        let b = if y & mask != 0 {
             self.pic.qp_y[self.pic.idx4(x, y - 1)] as i32
         } else {
             prev
@@ -191,14 +154,7 @@ impl<'a> Dec<'a> {
     /// Records the final `QpY` of a coding unit across its 4x4 blocks.
     pub fn store_qp(&mut self, x: usize, y: usize, size: usize) {
         let v = self.qp_y.clamp(-128, 127) as i8;
-        let (x0, y0, n, w) = (x >> 2, y >> 2, size >> 2, self.pic.min4_w);
-        for j in 0..n {
-            for i in 0..n {
-                if let Some(s) = self.pic.qp_y.get_mut((y0 + j) * w + x0 + i) {
-                    *s = v;
-                }
-            }
-        }
+        Picture::fill4(&mut self.pic.qp_y, self.pic.min4_w, x, y, size, v);
         self.qp_last = self.qp_y;
     }
 

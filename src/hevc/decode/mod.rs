@@ -3,6 +3,7 @@
 mod ctu;
 mod geom;
 mod mode;
+mod near;
 mod recon;
 pub(super) mod refs;
 mod residual;

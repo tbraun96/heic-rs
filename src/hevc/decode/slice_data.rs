@@ -2,6 +2,7 @@
 
 use super::ctu::coding_tree_unit;
 use super::geom::Geometry;
+use super::near::Near;
 use super::state::Dec;
 use crate::hevc::cabac::{Cabac, NUM_CTX};
 use crate::hevc::error::{Error, Result};
@@ -54,6 +55,7 @@ pub fn decode_slice<'a>(
         log2_cqg: sps
             .log2_ctb
             .saturating_sub(pps.diff_cu_chroma_qp_offset_depth as usize),
+        near: Near::default(),
         ctb_rs: 0,
         qp_pred: h.qp,
         qp_last: h.qp,
@@ -91,6 +93,7 @@ pub fn decode_slice<'a>(
         }
         d.fi.slice_addr[rs] = d.sh.slice_address;
         d.fi.ctb[rs] = ctb_template;
+        d.near = Near::new(sps, geo, d.fi, rs);
         coding_tree_unit(&mut d, rs)?;
         if pps.wpp_enabled && (rs % geo.w_ctbs == 1 || geo.w_ctbs == 1) {
             saved = Some((rs / geo.w_ctbs, d.cab.ctx));

@@ -19,14 +19,10 @@ pub fn coding_quadtree(
     let fits = x0 + size <= d.sps.width && y0 + size <= d.sps.height;
     let split = if fits && log2_size > d.sps.log2_min_cb {
         let mut inc = 0usize;
-        if d.available(x0, y0, x0 as isize - 1, y0 as isize)
-            && d.pic.ct_depth[d.pic.idx4(x0 - 1, y0)] > depth
-        {
+        if d.left_available(x0, y0) && d.pic.ct_depth[d.pic.idx4(x0 - 1, y0)] > depth {
             inc += 1;
         }
-        if d.available(x0, y0, x0 as isize, y0 as isize - 1)
-            && d.pic.ct_depth[d.pic.idx4(x0, y0 - 1)] > depth
-        {
+        if d.above_available(x0, y0) && d.pic.ct_depth[d.pic.idx4(x0, y0 - 1)] > depth {
             inc += 1;
         }
         d.cab.decision(off::SPLIT_CU + inc) != 0
