@@ -12,8 +12,8 @@
 No C toolchain. No `unsafe`. `no_std`-friendly, wasm-ready, MIT OR Apache-2.0 —
 and in the browser **2.4× faster** than `libheif-js` on a 2048×1536 image of twelve tiles.
 <!-- encode-headline:start -->
-Encodes lossy HEIC **7.8× as fast** as the next pure-Rust encoder at the same quality (heifer 1.9.0, Kodak suite);
-lossless, heifer is 22.7x slower than heic-rs, with files 0% larger.
+Encodes lossy HEIC **2.5× as fast** as the next pure-Rust encoder at the same quality (heifer 1.12.1, Kodak suite);
+lossless, heifer is 1.8x faster than heic-rs, with files 31% smaller.
 <!-- encode-headline:end -->
 
 [![crates.io](https://img.shields.io/crates/v/heic-rs.svg?style=flat-square&color=1F7A2C)](https://crates.io/crates/heic-rs)
@@ -114,7 +114,7 @@ pure-Rust decoder is the fastest everywhere: against the fastest other one on ea
 | Workload | heic-rs | Compared with | Result | Details |
 |---|---|---|---|---|
 | Warm decode of `photo-2048.heic` (12 tiles), Chromium, wasm (simd build) | 29.1 ms | libheif-js 1.23.7: 69.0 ms | 2.4× faster, a seventh of the download | [browser](docs/BENCHMARKS.md#in-the-browser) |
-| Lossy encode at matched quality, Kodak suite (24 images) | 192 ms | heifer 1.9.0 (4:2:0 q90, Fast): 1,495 ms | 7.8× faster | [encoding](docs/BENCHMARKS.md#encoding) |
+| Lossy encode at matched quality, Kodak suite (24 images) | 495 ms | heifer 1.12.1 (4:2:0 q90, Fast): 1,245 ms | 2.5× faster | [encoding](docs/BENCHMARKS.md#encoding) |
 | Colour conversion, 2048×1536 to RGB8, one thread | 8.21 ms | the crate's first kernel: 60.88 ms | 7.4× faster | [colour](docs/BENCHMARKS.md#colour-conversion) |
 
 Every number comes from [`benches/results.json`](benches/results.json), [`bench/browser/results.jsonl`](bench/browser/results.jsonl)

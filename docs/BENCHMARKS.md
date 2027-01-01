@@ -10,7 +10,7 @@ in the README stops agreeing with those files (`scripts/bench-tables.py --check`
 
 ## Encoding
 
-Measured on an Apple M3 Max against every pure-Rust HEIC or HEVC encoder that works, and against
+Measured on a GitHub runner (x86-64, four threads) against every pure-Rust HEIC or HEVC encoder that works, and against
 libheif with x265 for context: 8-bit RGB in memory to a file in memory, the median of five rounds
 after a warm-up, every output decoded back and scored. [`bench/encode/`](../bench/encode/README.md) has
 the method, the survey of who was measured and why, all four lossy qualities, and the synthetic
@@ -22,43 +22,43 @@ Lossless, Kodak suite (24 images):
 
 | Encoder | Configuration | Total time | MP/s | vs heic-rs | Total size | Size vs heic-rs | Exact |
 |---|---|---:|---:|---:|---:|---:|---:|
-| heic-rs 0.2.0 | lossless | 127 ms | 74.5 | 1.0x | 17.42 MB | 1.000 | 24/24 |
-| oxideav-heif 0.0.16 | pcm (uncompressed) | 659 ms | 14.3 | 5.2x slower | 28.42 MB | 1.631 | 24/24 |
-| heic-rs 0.2.0 | lossless, 1 thread | 724 ms | 13.0 | 5.7x slower | 17.42 MB | 1.000 | 24/24 |
-| libheif + x265 1.23.7 / 4.4 | lossless 4:4:4, matrix 0, preset ultrafast | 1,182 ms | 8.0 | 9.3x slower | 18.56 MB | 1.065 | 24/24 |
-| heifer 1.9.0 | Lossless, Fast | 2,881 ms | 3.3 | 22.7x slower | 17.45 MB | 1.002 | 24/24 |
-| libheif + x265 1.23.7 / 4.4 | lossless 4:4:4, matrix 0, preset slow (libheif's default) | 3,059 ms | 3.1 | 24.2x slower | 16.67 MB | 0.957 | 24/24 |
-| still265 0.6.1 | RGB 4:4:4 qp0, Fast (near-lossless) | 4,672 ms | 2.0 | 36.9x slower | 18.49 MB | 1.062 | 0/24 |
-| jflib-img-heif 0.2.2 | IOF_LOSSLESS | 4,873 ms | 1.9 | 38.5x slower | 17.82 MB | 1.023 | 24/24 |
-| hpvca 0.2.4 | lossless 4:4:4, Fast | 4,994 ms | 1.9 | 39.4x slower | 16.99 MB | 0.975 | 24/24 |
-| heifer 1.9.0 | Lossless, Medium | 5,240 ms | 1.8 | 41.4x slower | 16.54 MB | 0.949 | 24/24 |
-| heifer 1.9.0 | Lossless, Fast, 1 thread | 6,456 ms | 1.5 | 51.0x slower | 17.45 MB | 1.002 | 24/24 |
+| heifer 1.12.1 | Lossless, Fast | 243 ms | 38.8 | 1.8x faster | 12.10 MB | 0.694 | 24/24 |
+| heifer 1.12.1 | Lossless, Medium | 266 ms | 35.4 | 1.7x faster | 12.09 MB | 0.694 | 24/24 |
+| heic-rs 0.2.2 | lossless | 444 ms | 21.2 | 1.0x | 17.42 MB | 1.000 | 24/24 |
+| heifer 1.12.1 | Lossless, Fast, 1 thread | 582 ms | 16.2 | 1.3x slower | 12.10 MB | 0.694 | 24/24 |
+| oxideav-heif 0.0.18 | pcm (uncompressed) | 649 ms | 14.5 | 1.5x slower | 28.42 MB | 1.631 | 24/24 |
+| heic-rs 0.2.2 | lossless, 1 thread | 1,062 ms | 8.9 | 2.4x slower | 17.42 MB | 1.000 | 24/24 |
+| libheif + x265 1.21.2 / 4.1+1-1d117be | lossless 4:4:4, matrix 0, preset ultrafast | 1,775 ms | 5.3 | 4.0x slower | 18.56 MB | 1.065 | 24/24 |
+| hpvca 0.2.6 | lossless 4:4:4, Fast | 4,140 ms | 2.3 | 9.3x slower | 16.99 MB | 0.975 | 24/24 |
+| libheif + x265 1.21.2 / 4.1+1-1d117be | lossless 4:4:4, matrix 0, preset slow (libheif's default) | 4,764 ms | 2.0 | 10.7x slower | 16.67 MB | 0.957 | 24/24 |
+| jflib-img-heif 0.2.3 | IOF_LOSSLESS | 6,733 ms | 1.4 | 15.2x slower | 17.82 MB | 1.023 | 24/24 |
+| still265 0.6.2 | RGB 4:4:4 qp0, Fast (near-lossless) | 9,407 ms | 1.0 | 21.2x slower | 18.34 MB | 1.053 | 0/24 |
 
 Lossy at matched quality, Kodak suite: for each encoder, the setting (of qualities 30, 50, 70, 90) whose PSNR is nearest heic-rs's at quality 70:
 
 | Encoder | Setting | Mean RGB PSNR | Total size | Total time | vs heic-rs |
 |---|---|---:|---:|---:|---:|
-| heic-rs 0.2.0 | q70 | 41.50 dB | 3,358 KB | 192 ms | 1.0x |
-| libheif + x265 1.23.7 / 4.4 | 4:2:0 q70, preset ultrafast | 42.49 dB | 4,064 KB | 966 ms | 5.0x slower |
-| heifer 1.9.0 | 4:2:0 q90, Fast | 41.74 dB | 3,474 KB | 1,495 ms | 7.8x slower |
-| nanocodec 0.13.1 | qp26 | 40.67 dB | 2,764 KB | 2,164 ms | 11.3x slower |
-| still265 0.6.1 | qp15, Fast | 41.33 dB | 3,232 KB | 3,269 ms | 17.0x slower |
-| jflib-img-heif 0.2.2 | 4:2:0 q90 | 40.94 dB | 3,002 KB | 4,050 ms | 21.1x slower |
-| libheif + x265 1.23.7 / 4.4 | 4:2:0 q70, preset slow (libheif's default) | 42.19 dB | 3,607 KB | 4,474 ms | 23.3x slower |
-| effectcraft-hevcenc 0.9.2 | constant qp15 | 41.14 dB | 3,151 KB | 4,584 ms | 23.9x slower |
-| oxideav-heif 0.0.16 | qp15 | 41.21 dB | 3,276 KB | 4,762 ms | 24.8x slower |
-| heifer 1.9.0 | 4:2:0 q90, Medium | 42.04 dB | 3,535 KB | 4,782 ms | 24.9x slower |
-| hpvca 0.2.4 | 4:2:0 q90, Fast | 40.18 dB | 2,626 KB | 5,804 ms | 30.2x slower |
-| zvidlib-hevc-encoder 0.5.1015 | qp15, RGBA in | 40.49 dB | 3,204 KB | 8,500 ms | 44.3x slower |
+| heic-rs 0.2.2 | q70 | 41.50 dB | 3,358 KB | 495 ms | 1.0x |
+| libheif + x265 1.21.2 / 4.1+1-1d117be | 4:2:0 q70, preset ultrafast | 42.49 dB | 4,064 KB | 924 ms | 1.9x slower |
+| heifer 1.12.1 | 4:2:0 q90, Fast | 41.59 dB | 3,356 KB | 1,245 ms | 2.5x slower |
+| heifer 1.12.1 | 4:2:0 q90, Medium | 41.43 dB | 3,316 KB | 1,565 ms | 3.2x slower |
+| nanocodec 0.18.0 | qp26 | 40.72 dB | 2,820 KB | 3,329 ms | 6.7x slower |
+| hpvca 0.2.6 | 4:2:0 q90, Fast | 40.23 dB | 2,626 KB | 4,367 ms | 8.8x slower |
+| still265 0.6.2 | qp15, Fast | 41.47 dB | 3,184 KB | 4,696 ms | 9.5x slower |
+| oxideav-heif 0.0.18 | qp15 | 41.21 dB | 3,276 KB | 5,133 ms | 10.4x slower |
+| jflib-img-heif 0.2.3 | 4:2:0 q90 | 40.94 dB | 3,002 KB | 5,671 ms | 11.5x slower |
+| effectcraft-hevcenc 0.9.2 | constant qp15 | 41.14 dB | 3,151 KB | 5,707 ms | 11.5x slower |
+| libheif + x265 1.21.2 / 4.1+1-1d117be | 4:2:0 q70, preset slow (libheif's default) | 42.19 dB | 3,607 KB | 6,528 ms | 13.2x slower |
+| zvidlib-hevc-encoder 0.5.1026 | qp15, RGBA in | 40.49 dB | 3,204 KB | 8,032 ms | 16.2x slower |
 <!-- encode-summary:end -->
 
-Where heic-rs loses: x265 at libheif's default preset makes smaller files — a few percent in
-lossless, and more quality per byte in lossy — because it searches far more than heic-rs does;
-heic-rs is built for speed, and it is the slowest row of the lossy table that buys x265 its sizes.
-Nominal qualities mean different things to different encoders, which is why the lossy comparison is
-made at matched PSNR rather than at matched settings. heic-rs uses every core even on one image: a
-picture is coded as independent slices of 128 rows, and a large image as a grid of 512×512 tiles;
-the split depends only on the image size, so the output is the same on any number of threads.
+Where heic-rs loses: **lossless, heifer is both faster and smaller.** Its files use cross-component
+prediction, which heic-rs neither writes nor reads. (Version 1.9.0 was the slower one, in December 2026.)
+And x265 at libheif's default preset makes smaller files, a few percent in lossless and more quality
+per byte in lossy, because it searches far more than heic-rs does. Nominal qualities mean different things
+to different encoders, so the lossy comparison is made at matched PSNR, not at matched settings. heic-rs
+codes a picture as independent slices of 128 rows, and a large image as a grid of 512×512 tiles, so it uses
+every core even on one image; the split depends only on the size, so the output never depends on the threads.
 
 ## Against the other pure-Rust decoders
 
