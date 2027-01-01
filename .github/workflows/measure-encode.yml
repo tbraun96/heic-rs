@@ -35,6 +35,9 @@ jobs:
           dpkg-query -W 'libheif*' 'libx265*'
       - name: Measure
         shell: bash
+        env:
+          # jflib-plat defines its own _start on Linux; the linker keeps the first, the system's.
+          RUSTFLAGS: -C link-arg=-Wl,-z,muldefs
         run: |
           set -euo pipefail
           . /etc/os-release
