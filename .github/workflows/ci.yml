@@ -123,6 +123,46 @@ jobs:
           tool: wasmtime
       - run: cargo test --target wasm32-wasip1 --lib --no-default-features --features std
 
+  browsers:
+    name: the native decoder's pixels in Chromium, WebKit and Firefox
+    # A browser compiles the WebAssembly itself, anew for the code that runs most, and one of them
+    # once compiled a predictor wrongly on x86-64. Not ubuntu-latest: the pinned Playwright has no
+    # browsers for 26.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            wasm
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: wasm-bindgen@0.2.129
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Build the decoder for the browser
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends binaryen
+          wasm/build.sh simd
+      - name: Install the browsers
+        run: |
+          npm ci --prefix demo --no-audit --no-fund
+          cd demo && npx playwright install --with-deps chromium webkit
+      - name: Decode every test picture in each browser and compare with the native decoder
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run --release --example digest -- tests/fixtures/*.heic tests/fixtures/encode/*.heic > expected.txt
+          FIREFOX=$(command -v firefox)
+          export FIREFOX
+          node bench/browser/pixels.mjs wasm/pkg 10 chromium,webkit,firefox < expected.txt
+
   docs:
     name: rustdoc
     runs-on: ubuntu-latest

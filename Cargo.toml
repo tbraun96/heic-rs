@@ -76,6 +76,10 @@ name = "to_png"
 required-features = ["std"]
 
 [[example]]
+name = "digest"
+required-features = ["std"]
+
+[[example]]
 name = "throughput"
 required-features = ["std"]
 
