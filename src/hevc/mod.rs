@@ -33,7 +33,6 @@ mod error;
 mod filter;
 mod frame;
 mod intra;
-#[cfg(any(test, all(target_arch = "wasm32", target_feature = "simd128")))]
 mod lanes;
 mod nal;
 mod picture;

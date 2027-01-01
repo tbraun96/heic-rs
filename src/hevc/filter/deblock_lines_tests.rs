@@ -1,6 +1,8 @@
 //! The four lines of a luma segment filtered side by side, against each line on its own.
 
-use super::*;
+use super::clip3;
+use super::luma::filter_lines;
+use crate::hevc::lanes::I32x4;
 
 /// One luma line filtered on its own, as clause 8.7.2.5.7 reads: `sm` is `p3,p2,p1,p0,q0,q1,q2,q3`.
 fn line_reference(sm: &[i32; 8], de: u8, dep: bool, deq: bool, tc: i32, max: i32) -> [i32; 8] {
@@ -65,15 +67,16 @@ fn lines_filtered_together_match_each_filtered_alone() {
         let max = (1 << bits) - 1;
         let spread = [2, 8, 40, max][next(4) as usize];
         let base = next(max as u32 + 1);
-        let mut t: Taps = [[0; 4]; 8];
+        let mut t = [[0i32; 4]; 8];
         for tap in &mut t {
             for v in tap.iter_mut() {
                 *v = (base + next(2 * spread as u32 + 1) - spread).clamp(0, max);
             }
         }
-        let (de, dep, deq) = (next(3) as u8, next(2) == 0, next(2) == 0);
+        let (de, dep, deq) = (1 + next(2) as u8, next(2) == 0, next(2) == 0);
         let tc = next(25) << (bits - 8);
-        let got = filter_lines(&t, de, dep, deq, tc, max);
+        let taps = t.map(|tap| I32x4::load_four(&tap.map(|v| v as u16)));
+        let got = filter_lines(&taps, de == 2, dep, deq, tc, max).map(I32x4::to_array);
         for i in 0..4 {
             let line: [i32; 8] = std::array::from_fn(|j| t[j][i]);
             let want = line_reference(&line, de, dep, deq, tc, max);

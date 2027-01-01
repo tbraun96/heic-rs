@@ -126,3 +126,33 @@ fn arithmetic_matches_single_numbers() {
         assert_eq!(got, want[..4]);
     }
 }
+
+#[test]
+fn filter_operations_match_single_numbers() {
+    let mut rng = Lanes(11);
+    for _ in 0..500 {
+        let rows: [[u16; 8]; 4] = from_fn(|_| from_fn(|_| rng.next() as u16));
+        let columns = I32x4::columns(rows);
+        let want: [[i32; 4]; 8] = from_fn(|j| rows.map(|r| i32::from(r[j])));
+        assert_eq!(columns.map(I32x4::to_array), want);
+        assert_eq!(I32x4::rows(columns), rows);
+        assert_eq!(columns[3].rows_2(columns[6]), rows.map(|r| [r[3], r[6]]));
+        let four = rows.map(|r| [r[0], r[1], r[2], r[3]]);
+        assert_eq!(I32x4::columns_4(four).map(I32x4::to_array), want[..4]);
+
+        let v = I32x4::load_four(&four[0]);
+        assert_eq!(v.to_array(), four[0].map(i32::from));
+        let mut back = [0; 4];
+        v.store_four(&mut back);
+        assert_eq!(back, four[0]);
+
+        let [a, b, c, d]: [[i32; 4]; 4] = from_fn(|_| from_fn(|_| rng.long()));
+        let [x, y, z, w] = [a, b, c, d].map(longs);
+        assert_eq!(x.ends(), (a[0], a[3]));
+        assert_eq!(x.abs().to_array(), a.map(i32::wrapping_abs));
+        let clip = |i: usize| a[i].max(b[i]).min(c[i]);
+        assert_eq!(x.clip(y, z).to_array(), from_fn(clip));
+        let pick = |i: usize| if a[i] < b[i] { c[i] } else { d[i] };
+        assert_eq!(x.if_below(y, z, w).to_array(), from_fn(pick));
+    }
+}

@@ -3,6 +3,7 @@
 use super::tests::mk_info;
 use super::*;
 use crate::hevc::filter::CtbFilter;
+use crate::hevc::picture::edge;
 
 /// A random 4:2:0 picture of 3x3 CTBs of 16, with random marked edges, quantisers and samples (smooth enough in
 /// places for both filters to act), and its filter information.
