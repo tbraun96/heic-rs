@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Every shown install line pins the exact version, and [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) counts the
+  dependencies on all levels beside those of heic. CI checks the pins.
+
 ## [0.2.1] - 2026-12-31
 
 ### Fixed
