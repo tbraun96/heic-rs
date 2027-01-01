@@ -19,7 +19,7 @@ pub fn encoders(qp: u8) -> Vec<Enc> {
     vec![
         Enc {
             name: "still265",
-            version: "0.6.1",
+            version: crate::versions::pinned("still265"),
             mode: Mode::Lossless,
             config: "RGB 4:4:4 qp0, Fast (near-lossless)".into(),
             output: Output::Heic,
@@ -27,7 +27,7 @@ pub fn encoders(qp: u8) -> Vec<Enc> {
         },
         Enc {
             name: "still265",
-            version: "0.6.1",
+            version: crate::versions::pinned("still265"),
             mode: Mode::Lossy,
             config: format!("qp{qp}, Fast"),
             output: Output::Heic,

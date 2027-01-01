@@ -1,11 +1,13 @@
 # Measures what README.md and docs/BENCHMARKS.md state, on GitHub's machines: the decoder against the
-# other pure-Rust one (bench/native), the crate's own benchmarks now and before the colour kernel was
+# other pure-Rust ones (bench/native), the crate's own benchmarks now and before the colour kernel was
 # rewritten (benches/decode.rs), and the browser build against libheif-js (bench/browser/run.mjs).
 # It changes nothing: scripts/bench-tables.py turns the artifact into the committed results.
 name: Measure
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/measure.yml"]
 
 permissions:
   contents: read

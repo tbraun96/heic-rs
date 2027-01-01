@@ -1,13 +1,13 @@
-//! heic-rs against `heic` on the same files: whole file in, RGB8 out.
+//! heic-rs against the other pure-Rust HEIC decoders on the same files: whole file in, RGB8 out.
 //!
 //! ```text
 //! cargo run --release --manifest-path bench/native/Cargo.toml -- <file.heic>...
 //! ```
 //!
-//! For each file the decoders take turns: one decode to warm up, then nine, of
-//! which the best counts. That cycle runs ten times over all files and the
-//! lowest is reported, one JSON line a file. `heic` runs with the features its
-//! README recommends and `parallel`; heic-rs also runs on one thread.
+//! For each file the decoders take turns: one decode to warm up, then nine, of which the best
+//! counts. That cycle runs ten times over all files and the lowest is reported, one JSON line a
+//! file. Each decoder runs on all threads, through the call of its own that gives 8-bit RGB
+//! soonest; heic-rs also on one thread. heif-oxide converts to sRGB as well, which it cannot skip.
 
 use std::time::Instant;
 
@@ -17,10 +17,13 @@ const RUNS: usize = 9;
 /// A decoder: the file's bytes in, the number of RGB8 bytes out.
 type Decode = fn(&[u8]) -> usize;
 
-const DECODERS: [(&str, Decode); 3] = [
-    ("ours_ms", |bytes| ours(bytes, None)),
-    ("theirs_ms", theirs),
-    ("serial_ms", |bytes| ours(bytes, Some(1))),
+const DECODERS: [(&str, Decode); 6] = [
+    ("heic-rs", |bytes| ours(bytes, None)),
+    ("heic", heic),
+    ("heifer", heifer),
+    ("heif-oxide", heif_oxide),
+    ("heic-decoder", heic_decoder),
+    ("heic-rs, one thread", |bytes| ours(bytes, Some(1))),
 ];
 
 fn ours(bytes: &[u8], threads: Option<usize>) -> usize {
@@ -31,11 +34,31 @@ fn ours(bytes: &[u8], threads: Option<usize>) -> usize {
     image.data.len()
 }
 
-fn theirs(bytes: &[u8]) -> usize {
+fn heic(bytes: &[u8]) -> usize {
     let image = heic::DecoderConfig::new()
         .decode(bytes, heic::PixelLayout::Rgb8)
         .expect("heic decodes the file");
     image.data.len()
+}
+
+fn heifer(bytes: &[u8]) -> usize {
+    let image =
+        heifer::decode_rgba8(bytes, &heifer::Options::new()).expect("heifer decodes the file");
+    image.into_rgb8().len()
+}
+
+fn heif_oxide(bytes: &[u8]) -> usize {
+    let image = heif_oxide::decode_bytes(bytes).expect("heif-oxide decodes the file");
+    match image.pixels {
+        heif_oxide::Pixels::Rgb8(data) => data.len(),
+        _ => panic!("heif-oxide gave another layout than 8-bit RGB"),
+    }
+}
+
+fn heic_decoder(bytes: &[u8]) -> usize {
+    let image = heic_decoder::decode(bytes).expect("heic-decoder decodes the file");
+    let rgb = image.to_rgb8().expect("heic-decoder converts to RGB");
+    rgb.data.len()
 }
 
 fn best_of_runs(decode: Decode, bytes: &[u8], expected: usize) -> f64 {
@@ -74,10 +97,10 @@ fn main() {
         let times: Vec<String> = DECODERS
             .iter()
             .zip(best)
-            .map(|((key, _), ms)| format!("\"{key}\": {ms:.4}"))
+            .map(|((decoder, _), ms)| format!("\"{decoder}\": {ms:.4}"))
             .collect();
         println!(
-            "{{\"file\": \"{name}\", \"width\": {}, \"height\": {}, {}}}",
+            "{{\"file\": \"{name}\", \"width\": {}, \"height\": {}, \"ms\": {{{}}}}}",
             info.width,
             info.height,
             times.join(", ")

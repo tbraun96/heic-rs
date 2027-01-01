@@ -9,6 +9,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "adler32furious"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "50728490b66730cd4c31f60e94bcc7e28cbbecd088a0896fa4356eae549dbcaf"
+
+[[package]]
 name = "alloc-no-stdlib"
 version = "2.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -46,9 +52,9 @@ dependencies = [
 
 [[package]]
 name = "bitflags"
-version = "2.13.2"
+version = "2.13.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+checksum = "c2d47281998f4d2ec3a63acf067df95af90e24463102b0e318f2bc3a979722cf"
 
 [[package]]
 name = "brotli-decompressor"
@@ -68,9 +74,9 @@ checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
 
 [[package]]
 name = "cc"
-version = "1.15.0"
+version = "1.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6bcc41d6ea6a5a81790848dd0b869637a838ca83a3947105d9d9e415cb25f915"
+checksum = "7739e4728d64ba8d226aaa7b43327ae0f9c96845bd55e846e2611132900b3be4"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -167,12 +173,13 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "flate2"
-version = "1.1.11"
+version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
+checksum = "975a0ab832310b6b56696e262b2e54af2f39ef6bdf51a5b82a2f559d5e3986c7"
 dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",
+ "sirocco",
  "zlib-rs",
 ]
 
@@ -218,12 +225,13 @@ dependencies = [
 
 [[package]]
 name = "heifer"
-version = "1.9.0"
+version = "1.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fd596f749713357287ec2ede6f2888d415afc2f5e5c8cbbf5b23517b273014d"
+checksum = "9acba6d0df97de7709ccac3d49b765191f2f1706a5fc2f100b384777905687f8"
 dependencies = [
  "brotli-decompressor",
  "heifer-av1-dec",
+ "heifer-core",
  "heifer-hevc-dec",
  "heifer-hevc-enc",
  "heifer-isobmff",
@@ -232,36 +240,42 @@ dependencies = [
 
 [[package]]
 name = "heifer-av1-dec"
-version = "1.9.0"
+version = "1.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adf08e1c090904d1c3fd2b78a60d388357b6d5ee1740262483c915d24226a89a"
+checksum = "9a49bd81d688dbe52a1bdf6d9782c8d6acac058b46fbefb1dbf71fecb7603732"
+
+[[package]]
+name = "heifer-core"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69f566f7f2ffc36fd7b038bcef0eccbec2a1175aad786059c39c25ef67244bba"
 
 [[package]]
 name = "heifer-hevc-dec"
-version = "1.9.0"
+version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e0c87e635644afe6377db42f058c229c99725aa128a3aa123cc623ce8c4bf4b7"
+checksum = "d6448f7c2cd2a7753c34ad2607877676e6271ec4a9fc20ef05ffed6ac95701ca"
 
 [[package]]
 name = "heifer-hevc-enc"
-version = "1.9.0"
+version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad577818c6a136fccc47e90871519a59ec2c02561719825229ec16ac04a6814b"
+checksum = "b9565c55c02c0373feeb827d0af037148882d4e8933b2c60d0cbdb4a691dd77b"
 dependencies = [
  "heifer-hevc-dec",
 ]
 
 [[package]]
 name = "heifer-isobmff"
-version = "1.9.0"
+version = "1.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1375363a85dc34bb6da467d07d532f05f5396ed4d56ee0ff1871966ddbe99e91"
+checksum = "2740bc52818f80ac96d600fda537464079201bad0d18bacb58458dee868d9bae"
 
 [[package]]
 name = "hpvca"
-version = "0.2.4"
+version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89f2fb70945aa8ea6c51993e9bca5a860decb987026aac23863ac32250ac6307"
+checksum = "dc76e86a34f4b09deaa0a691946d4592a250ee8c26d1060261f5329d4d1b61d9"
 
 [[package]]
 name = "indexmap"
@@ -281,21 +295,21 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jflib-compress"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17fd60ff2a53ed688c58f2c48ccc35f0ba2ffa2a82a2a60704ad16a5659b846a"
+checksum = "62754f0121867e0e1e8233cb0a71da9c346c7b8e5a8ed728784b1bf727636f58"
 
 [[package]]
 name = "jflib-crypto"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a170814e73319c0069f818d7ece9e55d47ca5dd978467db6a48e2333b657ff32"
+checksum = "0312528f6614c2b923e60d9920cae8847db36b86bbb9ba09e9a5d902c659d263"
 
 [[package]]
 name = "jflib-gfx"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff14f2fe097e4cc3cdce939b32fcd54844a1deb266b4d277f25c5f6db672c6ac"
+checksum = "827db08bacc2190b8987c237dba35f85a6934e9b24f1870280df797681760892"
 dependencies = [
  "jflib-modrt",
  "jflib-rt",
@@ -304,9 +318,9 @@ dependencies = [
 
 [[package]]
 name = "jflib-img-av1"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a386c0d81a41fc011e477cb6476d27a50e7fb0e2d95fe63c5f7b69797c1ea6d1"
+checksum = "04e1c3052c431e48def4a924b5e839a9b5bb2490e18aa9e25161f7a8e2e553b0"
 dependencies = [
  "jflib-gfx",
  "jflib-img-core",
@@ -317,9 +331,9 @@ dependencies = [
 
 [[package]]
 name = "jflib-img-core"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3c23691b3331ff18452ef44663a4a29467be4f492e50603a15ec58582a6da87"
+checksum = "8db1a3ba484684c0f41741c477d7754ed46394bd5adba217e308dfebb77c1e52"
 dependencies = [
  "jflib-compress",
  "jflib-gfx",
@@ -330,9 +344,9 @@ dependencies = [
 
 [[package]]
 name = "jflib-img-heif"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8be7f6140508850f5b3bb8266df9c2a01d873f5a519aa09d6bfd06cfd9cb987c"
+checksum = "080296270b3f50e26503a998cc739f90d10c47bc87e7f8f7ae75e827992c4010"
 dependencies = [
  "jflib-gfx",
  "jflib-img-av1",
@@ -345,9 +359,9 @@ dependencies = [
 
 [[package]]
 name = "jflib-img-hevc"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a0c8a867711fac9dcd5f891b281256a831cedcd1caa6ace93cf0fb7e0f816e0"
+checksum = "1ee42de809f5b38a785b6057d71948d719ab7bb93bfe49f573783285019efe38"
 dependencies = [
  "jflib-gfx",
  "jflib-img-core",
@@ -358,15 +372,15 @@ dependencies = [
 
 [[package]]
 name = "jflib-modrt"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "586bd9370bc5d7e0ff1ac1a34c027f3ade4eae091ee94cca7912fe9f63abd8d0"
+checksum = "43964004fd3d38f255bfc17ac8abac51246bc7cbcf1927625c2a16359836248b"
 
 [[package]]
 name = "jflib-plat"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "904a8e82222f8aa8cee1bf2f29905b474f3783de952002323f5591b07732cc58"
+checksum = "58e303898baf72f419378e5729fe917114465a7064efa46bded753dabeb43fd9"
 dependencies = [
  "jflib-compress",
  "jflib-crypto",
@@ -375,15 +389,15 @@ dependencies = [
 
 [[package]]
 name = "jflib-rt"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90acfbb588a49d60961e2abbd7dcb612bb26ae3aaaab1036f17267668253909c"
+checksum = "b8c61a2fba5487ee40a4b2e523258e3a5fad8a9cf032ab379d5a05e6feffd0c2"
 
 [[package]]
 name = "jflib-simd"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "990a79560ca688a3ee35852230b1b625e1f0919f93608a42545b19276902224e"
+checksum = "022b8cb26b8107fb50c3beb8e6ed68b1768148360530da7b4c04ca6bb09c7f6e"
 dependencies = [
  "jflib-modrt",
  "jflib-rt",
@@ -407,6 +421,12 @@ dependencies = [
  "vcpkg",
  "walkdir",
 ]
+
+[[package]]
+name = "libm"
+version = "0.2.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "memchr"
@@ -436,11 +456,12 @@ dependencies = [
 
 [[package]]
 name = "nanocodec"
-version = "0.13.1"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7df877eb0159d0797b4f58b1238ed1b081afdeb702e411d49c2ec75ae57594d5"
+checksum = "4415df3906ce47d36f81430416b83ad0e7e524bb76f2f365ef0e2f45856e7c32"
 dependencies = [
  "nanocodec-common",
+ "nanocodec-decoder",
  "nanocodec-encoder",
  "nanocodec-hevc",
  "nanocodec-rtp",
@@ -448,9 +469,9 @@ dependencies = [
 
 [[package]]
 name = "nanocodec-analysis"
-version = "0.13.1"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54713e70d43cb41430b0dc498019d0d456d75cc3b5ca627dc377db3b2c0334ee"
+checksum = "01a87da6bef5be87336637a7791570bc33928946f80a96004d377a44c05a90bc"
 dependencies = [
  "nanocodec-common",
  "nanocodec-dsp",
@@ -458,24 +479,39 @@ dependencies = [
 
 [[package]]
 name = "nanocodec-common"
-version = "0.13.1"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9f578ae1bb803f2a018a0975471d19d16cc4711443f0f15da2e08c326a4fdd0"
+checksum = "e39a84def2b33986032cb64fa8a5c5307493e7371c45734cd388dc6728098cff"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "nanocodec-decoder"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0dac6c0011ba5263cd9405a532be995292c422a40c018d4a5cfabb9ce2713b53"
+dependencies = [
+ "nanocodec-common",
+ "nanocodec-dsp",
+ "nanocodec-encoder",
+ "nanocodec-hevc",
+]
 
 [[package]]
 name = "nanocodec-dsp"
-version = "0.13.1"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03e34615489dd6906119399b150a3d6f7add9d722f7d7359cc4a48d1c1cfd9dc"
+checksum = "78a1884987bd29c1e3e2b13cd670731f9b902dbe2561118c2b190f272d64bbda"
 dependencies = [
  "nanocodec-common",
 ]
 
 [[package]]
 name = "nanocodec-encoder"
-version = "0.13.1"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e50f6d69dff6252766b477b01a2422c1da8146c839b1750f3b88b55ee838cb5"
+checksum = "91c29a6f19a007c9470ecc6fcb56285f0ef5aacb836ee2dfee77468f95cd7138"
 dependencies = [
  "nanocodec-analysis",
  "nanocodec-common",
@@ -485,9 +521,9 @@ dependencies = [
 
 [[package]]
 name = "nanocodec-hevc"
-version = "0.13.1"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae4ff7f412f1dc5f552f8f55e253eb6200c492e5bc3b87e0d92869686e824013"
+checksum = "fac2699ad5f967ea07ea1040b4155626e7625c5ec877c1d55b17631251cf7106"
 dependencies = [
  "nanocodec-common",
  "nanocodec-dsp",
@@ -496,27 +532,27 @@ dependencies = [
 
 [[package]]
 name = "nanocodec-rtp"
-version = "0.13.1"
+version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25d8e11bb699a63c60210957b85398117be385b37a31c11e89f51e653ce96f4b"
+checksum = "287747ea5d8b421616f32a267f44ee5e2c9269674ce31870aaf9064ee91728a5"
 dependencies = [
  "nanocodec-common",
 ]
 
 [[package]]
 name = "oxideav-av1"
-version = "0.1.25"
+version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03232b53599e98a98170906920729e2527ceb9a91cfcad41bb141073e5a37232"
+checksum = "a29950fe22028a7a998655f5c0d04c607e3de6ad828f93155ba4eaddb09a2763"
 dependencies = [
  "oxideav-core",
 ]
 
 [[package]]
 name = "oxideav-core"
-version = "0.1.44"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7b2a6947a75b82bf8acc0e04caf64d3a7d97a77475bc79f7ea58e810e4c10da"
+checksum = "955674e1e16afb39cbc6332076392acbcad6769b9662340bb084d06cb3a4c3ab"
 dependencies = [
  "bytemuck",
  "serde_json",
@@ -525,9 +561,9 @@ dependencies = [
 
 [[package]]
 name = "oxideav-h264"
-version = "0.2.1"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f2e181447b06eaf0400b4dfe7a8d1d74f4b9df5b13da987f3be040f2ce33c180"
+checksum = "ba1ae4f141778cd9cd9be573d9f54fdcb9e4f3ab4cf8c7419a5918fd66c3e9f3"
 dependencies = [
  "oxideav-core",
  "thiserror",
@@ -535,18 +571,18 @@ dependencies = [
 
 [[package]]
 name = "oxideav-h265"
-version = "0.0.20"
+version = "0.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e31990b3f8a89de5c00ababd01e20f961306658e2c0f327a6cfab44c32a3fd1"
+checksum = "1d7b2eb4f2272b855121d1b68f6136e006f82126c5e62fd5f4d0adbd1816fc17"
 dependencies = [
  "oxideav-core",
 ]
 
 [[package]]
 name = "oxideav-h266"
-version = "0.0.13"
+version = "0.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9681e9727e60e509d59ff117741e8496af8af4773f9f0dbcf40a1e4ebc9a99bd"
+checksum = "237ba87af8086f1fbeebe192c920b2ce66cc1904468834c3b6ba1f676edc11ba"
 dependencies = [
  "oxideav-core",
  "oxideav-pixfmt",
@@ -554,9 +590,9 @@ dependencies = [
 
 [[package]]
 name = "oxideav-heif"
-version = "0.0.16"
+version = "0.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47bc2393803f402963b2a28584b8fad2425307ccde3447408770c9b7b428968e"
+checksum = "a1249fb7e00b3e142a2b963b76ae122819e54ae9d708b0dbc52964f77b49237c"
 dependencies = [
  "compcol",
  "oxideav-av1",
@@ -568,9 +604,9 @@ dependencies = [
 
 [[package]]
 name = "oxideav-pixfmt"
-version = "0.1.14"
+version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aea73dcec7a137f12fad0f71076c9b0aaa8a66359a310ef45f0ffab57c860b43"
+checksum = "e3f108e4adb66ccbe10c65ed30203353f99aed239702ce6da9854e291fbc3353"
 dependencies = [
  "oxideav-core",
 ]
@@ -596,9 +632,9 @@ dependencies = [
 
 [[package]]
 name = "proc-macro2"
-version = "1.0.107"
+version = "1.0.113"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+checksum = "00f528c9ee4b908f08eb962dc889d0131b4f10de6eecd9e83c18fbaee1bef229"
 dependencies = [
  "unicode-ident",
 ]
@@ -673,14 +709,14 @@ checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn 3.0.15",
 ]
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.158"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a"
 dependencies = [
  "itoa",
  "memchr",
@@ -711,16 +747,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
-name = "smallvec"
-version = "1.16.7"
+name = "sirocco"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
+checksum = "fe0bb60b4d32f2b470fe03345e9595395ea33f6ae1e41d2b2d83a8d7efe03fab"
+dependencies = [
+ "adler32furious",
+ "crc32fast",
+]
+
+[[package]]
+name = "smallvec"
+version = "1.16.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b6aa7f1a21ff270100763253ce249fb77ec7838eb9cf1607f9ce5c900478484e"
 
 [[package]]
 name = "still265"
-version = "0.6.1"
+version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1413549e10b4489445d194b98d182b947488e469d96a90f39ee6e595b73a36c"
+checksum = "25a3fc70f6b6184e636a40697d368571bb5dc32511f468d5285c86ba6e5186bc"
 dependencies = [
  "archmage",
  "safe_unaligned_simd",
@@ -740,9 +786,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.10"
+version = "3.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+checksum = "6748d478e5cb88a3b8c8c10c8fc0923473780cb4dd5daab8a4218d868aa75347"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -770,22 +816,23 @@ checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "e72bd5725cd8a3a56d81a92de131c7ee547b4197a9936e3002faa58f2ab4fbf9"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "8ae202eebd806adbad2b4f062a93543f8994f95f6fb710b3a6a57b4b1a3f6b38"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.10",
+ "syn 3.0.15",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -925,30 +972,30 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[package]]
 name = "zvidlib-build"
-version = "0.5.1015"
+version = "0.5.1026"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aeafe186919e98ae70b8e7393e02064df7d07207b976a545e448882e0ffb9d3"
+checksum = "6129aebc59b8c88a0f0b2014894f302becb9130e554105741cfce7705704259d"
 
 [[package]]
 name = "zvidlib-color"
-version = "0.5.1015"
+version = "0.5.1026"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca6fbae63ed8d550edfa42d32ca3472d2bc005c43ade214dc649697cb7799e3f"
+checksum = "2999226bba787f1790c2f106fd1c373c6c19bc244ccdeaee9a839c257369e93a"
 dependencies = [
  "zvidlib-core",
 ]
 
 [[package]]
 name = "zvidlib-core"
-version = "0.5.1015"
+version = "0.5.1026"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df02babce85c0a3d7fc78bbc77557676cc2d060dee0e308c132e753a5f5a382f"
+checksum = "ca004cbe3c2d34f54f00a69778a090e6b6254e4bff0ae674a229f1e8b50a0c3a"
 
 [[package]]
 name = "zvidlib-hevc"
-version = "0.5.1015"
+version = "0.5.1026"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da9aecaeb72960b5e58ea6ae35eccb639d9c7ac3defa8394e4079cc9b6a1d894"
+checksum = "d4bd7921c1823065871f674be96688148691164dd637ea1bdc00653fe07d605b"
 dependencies = [
  "zvidlib-core",
  "zvidlib-hevc-syntax",
@@ -956,9 +1003,9 @@ dependencies = [
 
 [[package]]
 name = "zvidlib-hevc-encoder"
-version = "0.5.1015"
+version = "0.5.1026"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "549a157d21a05bd606c3a7cc0f5330d89227f366919bf6bdc9d82da7ee086568"
+checksum = "72cfaaf71310b309fcf5d6dba15071309b8d6b61574c4d230560ca3074904fa1"
 dependencies = [
  "zvidlib-build",
  "zvidlib-color",
@@ -969,6 +1016,6 @@ dependencies = [
 
 [[package]]
 name = "zvidlib-hevc-syntax"
-version = "0.5.1015"
+version = "0.5.1026"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f127d02ff81797b8212717c9acff4c416e3d9aa331760a8d696e5a2329d930c"
+checksum = "d48d7e193a36ba201a23ae766db08e1e8c6f0a6cb92d82bdad70aedfc24c7c0b"

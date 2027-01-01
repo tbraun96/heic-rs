@@ -17,6 +17,7 @@ mod encoders;
 mod libheif;
 mod raw;
 mod score;
+mod versions;
 
 use std::io::Write;
 use std::time::Instant;
