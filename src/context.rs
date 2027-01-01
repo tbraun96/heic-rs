@@ -17,6 +17,11 @@ use crate::props::simple::AuxKind;
 use crate::props::{self, ItemProps};
 
 mod colour;
+mod distinct;
+
+#[cfg(test)]
+#[path = "context/distinct_tests.rs"]
+mod distinct_tests;
 
 /// A file, parsed as far as its container.
 #[derive(Debug, Clone)]
@@ -48,6 +53,8 @@ impl<'a> Context<'a> {
 
     /// Every property associated with an item.
     pub fn props(&self, item: u32) -> Result<ItemProps<'a>> {
+        #[cfg(test)]
+        distinct_tests::record_props(item);
         props::gather(&self.meta.props, item)
     }
 
@@ -77,11 +84,21 @@ impl<'a> Context<'a> {
             return Err(Error::CyclicDerivation(item));
         }
         // A tile that is itself a derivation would make the mosaic recursive.
-        for t in &tiles {
-            let ti = self.meta.item(*t).ok_or(Error::MissingItem(*t))?;
-            if ti.is_grid() || !targets(&self.meta.refs, *t, RefKind::Dimg).is_empty() {
-                return Err(Error::CyclicDerivation(*t));
+        // The check reads only the item, so a repeated tile needs one check.
+        let checked = distinct::each_distinct(&tiles, |t| {
+            use core::ops::ControlFlow::{Break, Continue};
+            match self.meta.item(t) {
+                None => Break(Error::MissingItem(t)),
+                Some(ti)
+                    if ti.is_grid() || !targets(&self.meta.refs, t, RefKind::Dimg).is_empty() =>
+                {
+                    Break(Error::CyclicDerivation(t))
+                }
+                Some(_) => Continue(()),
             }
+        });
+        if let core::ops::ControlFlow::Break(e) = checked {
+            return Err(e);
         }
         Ok(Some((g, tiles)))
     }

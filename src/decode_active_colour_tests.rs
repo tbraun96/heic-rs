@@ -1,7 +1,7 @@
 //! The colour of a picture comes from the parameter set its slice uses.
 
 #[path = "../tests/common/mod.rs"]
-mod common;
+pub(crate) mod common;
 
 use common::synth::*;
 use common::*;

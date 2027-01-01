@@ -232,4 +232,4 @@ fn coded_signal(ctx: &Context<'_>, id: u32, p: &ItemProps<'_>) -> Result<Option<
 
 #[cfg(test)]
 #[path = "decode_active_colour_tests.rs"]
-mod active_colour_tests;
+pub(crate) mod active_colour_tests;

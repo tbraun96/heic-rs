@@ -6,6 +6,26 @@ use crate::error::Result;
 use crate::props::colr::Nclx;
 
 impl<'a> Context<'a> {
+    /// The first value one of the tiles declares, reading each distinct tile
+    /// once in first-occurrence order.
+    fn first_tile_value<T>(
+        &self,
+        tiles: &[u32],
+        select: impl Fn(&crate::props::ItemProps<'a>) -> Option<T>,
+    ) -> Result<Option<T>> {
+        use core::ops::ControlFlow;
+        match super::distinct::each_distinct(tiles, |tile| match self.props(tile) {
+            Ok(p) => match select(&p) {
+                Some(v) => ControlFlow::Break(Ok(Some(v))),
+                None => ControlFlow::Continue(()),
+            },
+            Err(e) => ControlFlow::Break(Err(e)),
+        }) {
+            ControlFlow::Break(found) => found,
+            ControlFlow::Continue(()) => Ok(None),
+        }
+    }
+
     /// The colour an item declares: its own `colr`, or the one its coded tiles
     /// declare when the item is a derivation that carries none.
     ///
@@ -26,12 +46,7 @@ impl<'a> Context<'a> {
         let Some((_, tiles)) = self.grid(item)? else {
             return Ok(None);
         };
-        for tile in tiles {
-            if let Some(n) = self.props(tile)?.nclx {
-                return Ok(Some(n));
-            }
-        }
-        Ok(None)
+        self.first_tile_value(&tiles, |p| p.nclx)
     }
 
     /// The ICC profile an item declares, resolved the same way as
@@ -49,11 +64,6 @@ impl<'a> Context<'a> {
         let Some((_, tiles)) = self.grid(item)? else {
             return Ok(None);
         };
-        for tile in tiles {
-            if let Some(icc) = self.props(tile)?.icc {
-                return Ok(Some(icc));
-            }
-        }
-        Ok(None)
+        self.first_tile_value(&tiles, |p| p.icc)
     }
 }
