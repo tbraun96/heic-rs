@@ -4,7 +4,11 @@ import { verdict } from './lib/ride.mjs';
 const RIDE = '.ride [data-decoder]';
 const text = (page, selector) => page.textContent(`#speed-demo ${selector}`);
 const field = (page, name) => page.$$eval(RIDE, (ps, f) => ps.map((p) => p.querySelector(`[data-f="${f}"]`).textContent), name);
-export const settled = (page) => page.waitForFunction(() => document.querySelector('[data-demo-status]').textContent.startsWith('Done.'), null, { timeout: 120000 });
+export const settled = (page) => page.waitForFunction(() => document.querySelector('[data-demo-status]').textContent.startsWith('Done.'), null, { timeout: 120000 })
+  .catch(async (error) => {
+    const at = await page.evaluate(() => [document.hidden, ...['headline', 'status', 'toggle'].map((n) => document.querySelector(`[data-demo-${n}]`).textContent)]);
+    throw new Error(`the run did not finish; hidden, headline, status, button: ${JSON.stringify(at)}`, { cause: error });
+  });
 const playing = (page) => page.waitForFunction((s) => [...document.querySelectorAll(s)]
   .every((p) => Number(p.querySelector('[data-f="done"]').textContent) >= 3), RIDE, { timeout: 60000 }).then(() => true, () => false);
 

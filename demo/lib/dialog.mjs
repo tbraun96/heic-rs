@@ -34,7 +34,7 @@ ${stats}
 function rideNotes({ competitor: c, ride }) {
   return `<div data-for="ride">
 <p id="speed-demo-how-ride">HEIC is a picture format, not a video format: every frame here is a HEIC picture of its own, ${ride.pictures} of them at 1280×720. `
-  + 'Both decoders start together, each in its own Web Worker, and show each picture as soon as it is decoded, so the clip plays as fast as each can go, not at its real speed. '
+  + 'Both decoders start together, each on one thread in its own Web Worker, and show each picture as soon as it is decoded, so the clip plays as fast as each can go, not at its real speed. '
   + 'Running together they share your device, so afterwards each is measured alone on the same pictures, in random order: HEIC bytes to RGBA pixels. That is the figure in the result.</p>'
   + `<p>The pictures were made with Apple's HEIC encoder (sips, macOS 27.4); pictures from another encoder can change the result. The two outputs differ slightly: `
   + `${esc(c.name)} as published leaves out HEVC's deblocking and SAO filters, and heic-rs applies them.</p>
