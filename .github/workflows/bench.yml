@@ -70,9 +70,8 @@ jobs:
           path: pictures
           retention-days: 3
 
-  browsers:
-    name: browsers
-    needs: pictures
+  builds:
+    name: both builds for the browser
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,17 +81,10 @@ jobs:
         with:
           toolchain: stable
           targets: wasm32-unknown-unknown
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: wasm-bindgen@0.2.129
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: pictures
-          path: pictures
-      - name: Build both decoders and fetch libheif-js
+      - name: Build the base branch's decoder and this one
         shell: bash
         run: |
           set -euo pipefail
@@ -101,6 +93,37 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
           "$RUNNER_TEMP/base/wasm/build.sh" simd
           wasm/build.sh simd
+          mkdir builds
+          mv "$RUNNER_TEMP/base/wasm/pkg" builds/base
+          mv wasm/pkg builds/head
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: builds
+          path: builds
+          retention-days: 3
+
+  browsers:
+    name: browsers
+    needs: [pictures, builds]
+    # Not ubuntu-latest: the pinned Playwright has no browsers for 26.04.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: pictures
+          path: pictures
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: builds
+          path: builds
+      - name: Fetch libheif-js and the browsers
+        shell: bash
+        run: |
+          set -euo pipefail
           node demo/fetch-competitor.mjs "$RUNNER_TEMP/libheif-js"
           npm ci --prefix demo
           cd demo && npx playwright install --with-deps chromium webkit
@@ -111,7 +134,7 @@ jobs:
           FIREFOX=$(command -v firefox)
           export FIREFOX
           node bench/browser/compare.mjs 5 chromium,webkit,firefox \
-            libheif-js="$RUNNER_TEMP/libheif-js" base="$RUNNER_TEMP/base/wasm/pkg" head=wasm/pkg \
+            libheif-js="$RUNNER_TEMP/libheif-js" base=builds/base head=builds/head \
             -- ride=pictures/ride x265=pictures/x265 | tee result.txt
           grep -v '^{' result.txt >> "$GITHUB_STEP_SUMMARY"
 
