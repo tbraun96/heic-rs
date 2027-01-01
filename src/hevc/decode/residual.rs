@@ -1,5 +1,6 @@
 //! Residual coding syntax (clause 7.3.8.11) and its context derivations (9.3.4.2).
 
+use super::recon::Residual;
 use super::residual_ctx::{SigCtx, last_position, scan_index};
 use super::residual_levels::{Block, decode_levels};
 use super::state::Dec;
@@ -9,13 +10,13 @@ use crate::hevc::scan::{scan_order, scan_pos};
 use crate::hevc::transform::Scale;
 
 /// Parses one `residual_coding()` into `d.coeffs`, scaled (clause 8.6.3)
-/// unless the coding unit bypasses it, and reports `transform_skip_flag`.
+/// unless the coding unit bypasses it.
 pub fn residual_coding(
     d: &mut Dec<'_>,
     log2_size: usize,
     c_idx: usize,
     pred_mode: u8,
-) -> Result<bool> {
+) -> Result<Residual> {
     let n = 1usize << log2_size;
     debug_assert!(d.coeffs.iter().all(|&c| c == 0), "coefficients left over");
     let chroma = c_idx > 0;
@@ -117,6 +118,14 @@ pub fn residual_coding(
         }
     }
     d.cab.arith = a;
-    d.coeff_bounds = (4 * rows, 4 * cols);
-    Ok(ts)
+    d.coeff_bounds = if last_x + last_y == 0 {
+        (1, 1)
+    } else {
+        (4 * rows, 4 * cols)
+    };
+    Ok(if ts {
+        Residual::Skipped
+    } else {
+        Residual::Transformed
+    })
 }

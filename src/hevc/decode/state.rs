@@ -8,6 +8,7 @@ use crate::hevc::picture::Picture;
 use crate::hevc::ps::scaling::ScalingFactors;
 use crate::hevc::ps::{Pps, Sps};
 use crate::hevc::slice::SliceHeader;
+use crate::hevc::transform::Coeffs;
 
 /// Mutable decoding state for one slice segment.
 pub struct Dec<'a> {
@@ -69,14 +70,10 @@ pub struct Dec<'a> {
     ///
     /// All zero between transform blocks: residual coding writes only the
     /// non-zero ones, and reconstruction clears what it wrote.
-    pub coeffs: [i32; 1024],
+    pub coeffs: Coeffs,
     /// `(rows, cols)`: the top-left rectangle of `coeffs` that holds every
     /// non-zero coefficient of the block residual coding last decoded.
     pub coeff_bounds: (usize, usize),
-    /// The residual of one transform block, at `y * n + x`.
-    pub resid: [i32; 1024],
-    /// Prediction scratch buffer for one transform block.
-    pub pred: [u16; 1024],
     /// True until the first quantization group after an entropy reset point.
     pub first_qg: bool,
     /// `StatCoeff[]` for persistent Rice parameter adaptation.

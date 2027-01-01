@@ -3,7 +3,7 @@
 use crate::hevc::cabac::{Arith, NUM_CTX, PEEK, off};
 use crate::hevc::error::{Error, Result};
 use crate::hevc::scan::SUB_RASTER;
-use crate::hevc::transform::Scale;
+use crate::hevc::transform::{Coeffs, Scale};
 
 /// Longest prefix `coeff_abs_level_remaining` may have.
 const MAX_PREFIX: u32 = 24;
@@ -11,7 +11,7 @@ const MAX_PREFIX: u32 = 24;
 /// What the sub-blocks of one transform block have in common.
 pub struct Block<'a> {
     /// The scaled coefficients, at `y * n + x`.
-    pub coeffs: &'a mut [i32; 1024],
+    pub coeffs: &'a mut Coeffs,
     /// The `StatCoeff` in force, with persistent Rice adaptation only.
     pub stat_coeff: Option<&'a mut i32>,
     /// How levels become coefficients; `None` when they are residuals as is.
@@ -101,8 +101,8 @@ pub fn decode_levels(
         let r = usize::from(raster[usize::from(m & 15)]);
         let at = corner + ((r >> 2) << b.log2_size) + (r & 3);
         b.coeffs[at & 1023] = match &b.scale {
-            Some(s) => s.apply(level, at),
-            None => level,
+            Some(s) => s.apply(level, at) as i16,
+            None => level as i16,
         };
     }
     Ok(())
