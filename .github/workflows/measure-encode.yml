@@ -5,6 +5,8 @@ name: Measure the encoders
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/measure-encode.yml"]
 
 permissions:
   contents: read
@@ -29,7 +31,7 @@ jobs:
       - name: libheif with x265, for the context rows
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q libheif-dev libheif-plugin-x265 libheif-examples
+          sudo apt-get install -y -q libheif-dev libheif-plugin-x265
           dpkg-query -W 'libheif*' 'libx265*'
       - name: Measure
         shell: bash
@@ -41,7 +43,10 @@ jobs:
           . /etc/os-release
           export MACHINE="a GitHub runner ($(lscpu | sed -n 's/^Model name: *//p' | head -1), $(nproc) threads, $PRETTY_NAME, rustc $(rustc --version | cut -d' ' -f2))"
           OUT="$RUNNER_TEMP/results.jsonl" bench/encode/run.sh
+          # Every output must have been decoded, or its row would say nothing about exactness.
+          ! grep -m 3 '"decoded_by":"failed' "$RUNNER_TEMP/results.jsonl"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
         with:
           name: measured-encode
           path: ${{ runner.temp }}/results.jsonl

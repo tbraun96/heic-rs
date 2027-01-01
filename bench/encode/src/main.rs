@@ -102,7 +102,7 @@ fn main() {
             let bytes = (e.run)(&img, &yuv);
             let warm = t.elapsed().as_secs_f64() * 1e3;
             let s = score::score(&img, &bytes, e.output);
-            let psnr = if s.psnr.is_infinite() {
+            let psnr = if !s.psnr.is_finite() {
                 "null".into()
             } else {
                 format!("{:.3}", s.psnr)

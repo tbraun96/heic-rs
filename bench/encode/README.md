@@ -22,8 +22,9 @@ Measured on Apple M3 Max, 16 cores, 64 GB, macOS 27.2, rustc 1.100.1, run 2026-1
   is discarded; then five rounds, every encoder once per round, the order rotated each round so that
   whatever else the machine was doing falls on all of them alike. The time reported is the median
   of the five.
-- **Scoring.** Every output is decoded back: by heic-rs for HEIC files (and libheif's `heif-dec`
-  for any heic-rs cannot read), by heic-rs's HEVC decoder for raw streams. "Exact" means the decoded
+- **Scoring.** Every output is decoded back: by heic-rs for HEIC files (and heifer for its own
+  lossless files, which use cross-component prediction, a tool heic-rs refuses; libde265 1.1.3 gives
+  the same exact pixels for all of them), by heic-rs's HEVC decoder for raw streams. "Exact" means the decoded
   RGB equals the source byte for byte. PSNR is over RGB.
 - **Quality.** Lossy encoders get the same nominal quality; those that take a QP get the QP that
   heic-rs's quality maps to, `round(51 * (100 - q) / 100)`. Nominal qualities do not mean the same
@@ -40,16 +41,16 @@ A survey of crates.io and GitHub in December 2026 for anything that writes HEIC 
 
 | Crate | Licence | Writes | Lossless | Measured |
 |---|---|---|---|---|
-| heifer 1.9.0 | MIT OR Apache-2.0 | HEIC | yes, exact | yes |
-| hpvca 0.2.4 | BSD-3-Clause OR Apache-2.0 | HEIC | yes, exact | yes |
-| jflib-img-heif 0.2.2 | MIT OR Apache-2.0 | HEIC | yes, exact | yes |
-| oxideav-heif 0.0.16 | MIT | HEIC | PCM only (uncompressed) | yes |
+| heifer 1.12.1 | MIT OR Apache-2.0 | HEIC | yes, exact | yes |
+| hpvca 0.2.6 | BSD-3-Clause OR Apache-2.0 | HEIC | yes, exact | yes |
+| jflib-img-heif 0.2.3 | MIT OR Apache-2.0 | HEIC | yes, exact | yes |
+| oxideav-heif 0.0.18 | MIT | HEIC | PCM only (uncompressed) | yes |
 | effectcraft-hevcenc 0.9.2 | see crate | raw HEVC | no | yes, lossy |
-| nanocodec 0.13.1 | BSD-3-Clause | raw HEVC | no | yes, lossy |
-| zvidlib-hevc-encoder 0.5.1015 | MIT | raw HEVC | PCM only | yes, lossy |
-| still265 0.6.1 | GPL-2.0-or-later | HEIC | no (RGB 4:4:4 at QP 0 is near-lossless) | yes, black box |
+| nanocodec 0.18.0 | BSD-3-Clause | raw HEVC | no | yes, lossy |
+| zvidlib-hevc-encoder 0.5.1026 | MIT | raw HEVC | PCM only | yes, lossy |
+| still265 0.6.2 | GPL-2.0-or-later | HEIC | no (RGB 4:4:4 at QP 0 is near-lossless) | yes, black box |
 | threers-codec 0.1.8 | MIT | raw HEVC | PCM only | no: no compressed mode |
-| libheif 1.23.7 + x265 4.4 | LGPL-3.0 + GPL-2.0 (C/C++) | HEIC | yes, exact with matrix 0 | yes, for context |
+| libheif 1.21.2 + x265 4.1 | LGPL-3.0 + GPL-2.0 (C/C++) | HEIC | yes, exact with matrix 0 | yes, for context |
 
 Also looked at and not measured, because they do not encode: imagia, vidr, gamut-heic, `heif`
 0.1.0, and several decoders. `libheif-rs`, `libheif-sys`, `heif-rs` and `heif-dl` are bindings to
