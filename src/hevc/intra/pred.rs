@@ -25,22 +25,29 @@ const INV: [i32; 15] = [
 /// 64 times a sample, and 32.
 const NARROW_DEPTH: u8 = 10;
 
-/// `(a * wa + b * wb + round) >> shift`, in 16-bit numbers when `NARROW` says
-/// that the sum fits: twice as many go through a vector at once.
+/// `(sum + round) >> shift` for a weighted sum of samples whose weights add up
+/// to `1 << shift`, at most 64, in 16-bit numbers only.
+///
+/// `sum` gets what to take of each sample: a shift and a mask. With `NARROW`
+/// that is the whole sample. Otherwise the upper and the lower byte are summed
+/// apart, and the upper sum loses nothing when it is shifted.
+///
+/// There is no 32-bit form on purpose: WebKit's optimising compiler (26.4, on
+/// x86-64 only) ran the one this replaces wrongly, for planar blocks of 8x8.
 #[inline(always)]
-fn blend<const NARROW: bool>(
-    (a, wa): (u16, u16),
-    (b, wb): (u16, u16),
-    round: u16,
-    shift: u32,
-) -> u16 {
+fn weigh<const NARROW: bool>(sum: impl Fn(u32, u16) -> u16, round: u16, shift: u32) -> u16 {
     if NARROW {
-        let sum = a.wrapping_mul(wa).wrapping_add(b.wrapping_mul(wb));
-        sum.wrapping_add(round) >> (shift & 15)
+        sum(0, 0xffff).wrapping_add(round) >> (shift & 15)
     } else {
-        let sum = u32::from(a) * u32::from(wa) + u32::from(b) * u32::from(wb);
-        ((sum + u32::from(round)) >> (shift & 31)) as u16
+        let (upper, lower) = (sum(8, 0xff), sum(0, 0xff).wrapping_add(round));
+        (upper << ((8 - shift) & 15)).wrapping_add(lower >> (shift & 15))
     }
+}
+
+/// A part of sample `v`, as [`weigh`] asks for it, times `weight`.
+#[inline(always)]
+fn part(v: u16, (shift, mask): (u32, u16), weight: u16) -> u16 {
+    ((v >> shift) & mask).wrapping_mul(weight)
 }
 
 /// Produces the nTbS x nTbS prediction block (clauses 8.4.4.2.5 to 8.4.4.2.6).
@@ -115,16 +122,13 @@ fn planar<const N: usize, const NARROW: bool>(r: &Refs, out: &mut [u16], st: usi
         let (left, y) = (r.buf[2 * N - 1 - y], y as u16 + 1);
         let n = N as u16;
         for ((o, &t), &x) in row.iter_mut().zip(&top).zip(&weights) {
-            *o = if NARROW {
-                let across = left.wrapping_mul(n - x).wrapping_add(right.wrapping_mul(x));
-                let down = t.wrapping_mul(n - y).wrapping_add(below.wrapping_mul(y));
-                across.wrapping_add(down).wrapping_add(n) >> (shift & 15)
-            } else {
-                let times = |v: u16, w: u16| u32::from(v) * u32::from(w);
-                let across = times(left, n - x) + times(right, x);
-                let down = times(t, n - y) + times(below, y);
-                ((across + down + u32::from(n)) >> (shift & 31)) as u16
+            let sum = |shift, mask| {
+                let of = (shift, mask);
+                let across = part(left, of, n - x).wrapping_add(part(right, of, x));
+                let down = part(t, of, n - y).wrapping_add(part(below, of, y));
+                across.wrapping_add(down)
             };
+            *o = weigh::<NARROW>(sum, n, shift);
         }
     }
 }
@@ -207,7 +211,10 @@ fn angular<const N: usize, const L: usize, const NARROW: bool>(
         } else {
             let (s0, s1) = (&rf[b..b + N], &rf[b + 1..b + 1 + N]);
             for (o, (&v0, &v1)) in row.iter_mut().zip(s0.iter().zip(s1)) {
-                *o = blend::<NARROW>((v0, 32 - f), (v1, f), 16, 5);
+                let sum = |shift, mask| {
+                    part(v0, (shift, mask), 32 - f).wrapping_add(part(v1, (shift, mask), f))
+                };
+                *o = weigh::<NARROW>(sum, 16, 5);
             }
         }
     }

@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of a copy of the plane. With wasm SIMD on, the transforms and the deblocking filter use its
   instructions directly.
 
+### Fixed
+
+- In WebKit on x86-64 the WebAssembly build with SIMD gave wrong pixels from about the second picture
+  on, once WebKit's optimising compiler had taken over the 8x8 planar predictor and ran it wrongly.
+  That predictor no longer has the code it mistranslates. Seen in Playwright's WebKit 26.4, on Linux
+  and on an Intel Mac; not on arm64, nor in Chromium or Firefox.
+
 ### Testing
 
 - The Bench workflow compares a pull request with its base branch and with libheif-js, in Chromium,
