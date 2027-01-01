@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Performance
+
+- Looking up a grid's ICC profile and `nclx`, and checking that its tiles are not derivations,
+  now visits each distinct tile item once instead of once per cell. A grid that repeats one tile
+  thousands of times is probed much faster, and every result is unchanged. Reported by
+  [@clydecbrown](https://github.com/emmertex/chromaforge/pull/2787#pullrequestreview-6585118128)
+  in a review of the chromaforge update; thank you.
+
 ## [0.2.2] - 2027-01-01
 
 ### Performance
