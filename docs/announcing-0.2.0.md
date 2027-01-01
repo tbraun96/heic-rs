@@ -2,6 +2,10 @@
 
 _Updated 2026-12-29 · By [Thomas Braun](https://thomaspbraun.com/?utm_source=heic-rs-site&utm_medium=social&utm_campaign=heic-rs-0.2.0), founder of Avarok Cybersecurity and creator of the Citadel Protocol_
 
+> **Measured again on 1 January 2027.** The other packages have become faster since this was written, and the comparisons below
+> no longer hold for their current versions. The current figures, with the cases heic-rs loses, are in
+> [Benchmarks](https://github.com/tbraun96/heic-rs/blob/main/docs/BENCHMARKS.md).
+
 **heic-rs decodes and encodes HEIC and HEIF images, the format iPhones and Macs save photographs in,
 written entirely in Rust: no C toolchain, no `unsafe`, `no_std`-friendly and wasm-ready, under MIT OR
 Apache-2.0.** In the earlier 0.1.5 measurements on an Apple M3 Max, heic-rs decoded a 2048×1536 HEIC stored as twelve tiles to RGB8 in
