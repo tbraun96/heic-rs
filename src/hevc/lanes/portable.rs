@@ -3,11 +3,14 @@
 mod filter;
 #[cfg(test)]
 mod transform;
+mod turn;
 
 use core::array::from_fn;
 use core::ops::{Add, Sub};
 #[cfg(test)]
 pub use transform::{Factors, I16x8, Pairs};
+
+pub use turn::transposed;
 
 /// Four signed 32-bit lanes.
 #[derive(Clone, Copy)]

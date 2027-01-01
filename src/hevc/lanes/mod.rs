@@ -9,14 +9,14 @@
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 mod wasm;
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
-pub use wasm::{Factors, I16x8, I32x4, Pairs};
+pub use wasm::{Factors, I16x8, I32x4, Pairs, transposed};
 
 #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
 mod portable;
-#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
-pub use portable::I32x4;
 #[cfg(all(test, not(all(target_arch = "wasm32", target_feature = "simd128"))))]
 pub use portable::{Factors, I16x8, Pairs};
+#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+pub use portable::{I32x4, transposed};
 
 #[cfg(test)]
 mod tests;

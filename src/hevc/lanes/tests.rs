@@ -1,6 +1,6 @@
 //! Every operation against its definition on single numbers.
 
-use super::{Factors, I16x8, I32x4, Pairs};
+use super::{Factors, I16x8, I32x4, Pairs, transposed};
 use core::array::from_fn;
 
 /// Random lanes, with the ends of the range more often than chance has them.
@@ -155,4 +155,11 @@ fn filter_operations_match_single_numbers() {
         let pick = |i: usize| if a[i] < b[i] { c[i] } else { d[i] };
         assert_eq!(x.if_below(y, z, w).to_array(), from_fn(pick));
     }
+}
+
+#[test]
+fn transposing_exchanges_rows_and_columns() {
+    let rows: [[u16; 8]; 8] = from_fn(|y| from_fn(|x| (100 * y + x) as u16));
+    let turned = transposed(rows);
+    assert_eq!(turned, from_fn(|y| from_fn(|x| (100 * x + y) as u16)));
 }

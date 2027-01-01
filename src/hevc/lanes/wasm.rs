@@ -2,10 +2,13 @@
 
 mod filter;
 mod transform;
+mod turn;
 
 use core::arch::wasm32::*;
 use core::ops::{Add, Sub};
 pub use transform::{Factors, I16x8, Pairs};
+
+pub use turn::transposed;
 
 /// Four signed 32-bit lanes.
 #[derive(Clone, Copy)]
