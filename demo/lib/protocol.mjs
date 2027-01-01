@@ -1,10 +1,11 @@
 // The one message protocol both decoder workers speak.
-// In:  { bytes: Uint8Array, wantPixels: boolean, fresh: boolean, canvas?: OffscreenCanvas }
-// Out: { ok: true, startMs, decodeMs, width, height, rgba? } or { ok: false, error }
+// In:  { bytes: Uint8Array, wantPixels: boolean, fresh: boolean, wantBitmap?: boolean, canvas?: OffscreenCanvas }
+// Out: { ok: true, startMs, decodeMs, width, height, rgba?, bitmap? } or { ok: false, error }
 // startMs is the decoder's download + compile + start-up inside the worker, paid on the first
 // message only (0 afterwards); decodeMs is HEIC bytes to RGBA pixels in JavaScript memory.
 // `fresh` (read on the first message) makes the decoder bypass the HTTP cache, so a cold run
-// downloads it again; `canvas`, when given, is painted with the pixels after the timing ends.
+// downloads it again; `canvas`, when given, is painted with the pixels after the timing ends;
+// `wantBitmap` returns them as an ImageBitmap, also made after the timing ends.
 
 export function serve(load) {
   let decoder = null;
@@ -24,6 +25,9 @@ export function serve(load) {
       if (data.wantPixels) {
         reply.rgba = rgba;
         self.postMessage(reply, [rgba.buffer]);
+      } else if (data.wantBitmap) {
+        reply.bitmap = await createImageBitmap(imageData(width, height, rgba));
+        self.postMessage(reply, [reply.bitmap]);
       } else {
         self.postMessage(reply);
       }
@@ -43,7 +47,10 @@ function freshQuery(fresh) {
 function paint(canvas, width, height, rgba) {
   canvas.width = width;
   canvas.height = height;
-  const pixels = new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength);
-  canvas.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+  canvas.getContext('2d').putImageData(imageData(width, height, rgba), 0, 0);
   return new Promise((resolve) => (self.requestAnimationFrame ?? setTimeout)(() => resolve()));
+}
+
+function imageData(width, height, rgba) {
+  return new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, rgba.byteLength), width, height);
 }
