@@ -70,3 +70,17 @@ node bench/browser/summary.mjs
 ```
 
 `run.mjs` appends to `results.jsonl`; each run carries its `runId`, browser and CPU.
+
+## One build against another
+
+`compare.mjs` puts any number of decoders side by side on directories of pictures, in Chromium,
+WebKit and Firefox. It decodes every picture in Node too, and states which build gave other pixels in
+which browser; the last build named must give none:
+
+```sh
+FIREFOX=/path/to/firefox node bench/browser/compare.mjs 5 chromium,webkit,firefox \
+  libheif-js=/tmp/competitor base=/path/to/other/wasm/pkg head=wasm/pkg -- pictures=/path/to/pictures
+```
+
+The [Bench workflow](../../.github/workflows/bench.yml) runs it on every pull request that changes
+the decoder, with the base branch as the other build, and states the result in the run's summary.

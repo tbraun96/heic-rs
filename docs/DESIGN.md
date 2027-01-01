@@ -119,7 +119,7 @@ tall image.
 | `std` | yes | the `io` module, and `std::error::Error` for `Error` |
 | `parallel` | yes | decodes grid tiles and converts colour on a `rayon` pool; implies `std` |
 
-`rayon`, which `parallel` pulls in, is the crate's only dependency; it and everything under it are
+`rayon`, which `parallel` pulls in, is the crate's only direct dependency; it and everything under it are
 MIT OR Apache-2.0. It changes *when* a sample is computed rather than what it is, and
 `tests/parallel.rs` asserts byte-identical output across thread counts and every pixel layout. Turn
 it off and the crate keeps working, one thread at a time, at the serial numbers
@@ -131,7 +131,7 @@ The core is `no_std` + `alloc`. Turn off default features to drop `std`, the `io
 
 ```toml
 [dependencies]
-heic-rs = { version = "0.2", default-features = false }
+heic-rs = { version = "=0.2.1", default-features = false }
 ```
 
 CI checks the wasm target on every push:
@@ -163,7 +163,8 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
    but the divide costs about what the two to five bins it replaces cost on an M3 Max. What paid
    instead: an inverse-scan table for the last significant coefficient, dequantisation bounded by
    the coefficient extent, const-generic intra predictors, and per-block reference gathering.
-   `state::available` and the per-transform-unit zero fill are the next two, worth about 5%.
+   Later work made it another 1.5 to 2 times as fast (see the changelog). What is left
+   is mostly entropy decoding, one decision after another, which no vector instruction helps.
 2. ~~Run the fuzz targets described in [SECURITY.md](../SECURITY.md) and fix whatever they find.~~
    **Done, and kept running:** `decode`, `probe` and `boxes` (`fuzz/`) run in CI on every push. The
    one finding so far, a panic on a malformed `uuid` box, was reported from outside and fixed in 0.1.2.

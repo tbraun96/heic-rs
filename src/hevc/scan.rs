@@ -116,7 +116,7 @@ pub static SCANS: [[[[u8; 2]; 64]; 3]; 4] = SCAN_TABLE;
 pub static INV_SCANS: [[[u8; 64]; 3]; 4] = inverses();
 
 /// `SUB_RASTER[scanIdx][n]`: raster index `(yP << 2) | xP` of sub-block scan position `n`.
-pub static SUB_RASTER: [[u8; 16]; 3] = sub_raster();
+pub const SUB_RASTER: [[u8; 16]; 3] = sub_raster();
 
 /// Returns the scan order table for a block of `1 << log2_size` samples a side.
 #[inline]

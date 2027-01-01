@@ -183,7 +183,7 @@ Alpha decoding end to end and portable SIMD for colour conversion are on the roa
 ## How do I use it?
 
 ```
-cargo add heic-rs
+cargo add heic-rs@=0.1.5
 ```
 
 ```rust
@@ -200,7 +200,7 @@ match decode(&bytes, &options) {
 For `no_std` or the browser, turn default features off:
 
 ```toml
-heic-rs = { version = "0.1", default-features = false }
+heic-rs = { version = "=0.1.5", default-features = false }
 ```
 
 It is free and open source under MIT OR Apache-2.0, at your option.

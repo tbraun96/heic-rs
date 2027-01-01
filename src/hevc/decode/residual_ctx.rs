@@ -1,8 +1,7 @@
 //! Context index derivations for residual coding (clauses 9.3.4.2.3 to .2.7).
 
-use super::state::Dec;
-use crate::hevc::cabac::off;
-use crate::hevc::error::{Error, Result};
+use crate::hevc::cabac::{Arith, NUM_CTX, off};
+use crate::hevc::scan::SUB_RASTER;
 
 /// `ctxIdxMap` for `sig_coeff_flag` in a 4x4 transform block (Table 9-39),
 /// by raster position `(yC << 2) | xC`.
@@ -17,8 +16,34 @@ const SIG_PATTERN: [[u8; 16]; 4] = [
     [2; 16],
 ];
 
-/// Every position shares one context under `transform_skip_context_enabled_flag`.
-const FLAT: [u8; 16] = [0; 16];
+/// Index into [`SIG_SCAN`] of the contexts of a 4x4 transform block.
+const SMALL: usize = 4;
+/// Index into [`SIG_SCAN`] for `transform_skip_context_enabled_flag`, under
+/// which every position shares one context.
+const FLAT: usize = 5;
+
+/// The maps above by scan position rather than raster position:
+/// `SIG_SCAN[map][scanIdx][n]`, `map` being `prevCsbf`, [`SMALL`] or [`FLAT`].
+static SIG_SCAN: [[[u8; 16]; 3]; 6] = sig_scan();
+
+const fn sig_scan() -> [[[u8; 16]; 3]; 6] {
+    let maps = [
+        SIG_PATTERN[0],
+        SIG_PATTERN[1],
+        SIG_PATTERN[2],
+        SIG_PATTERN[3],
+        SIG_MAP_4X4,
+        [0; 16],
+    ];
+    let mut out = [[[0u8; 16]; 3]; 6];
+    let mut i = 0;
+    while i < 6 * 3 * 16 {
+        let (map, scan, m) = (i / 48, i / 16 % 3, i % 16);
+        out[map][scan][m] = maps[map][SUB_RASTER[scan][m] as usize];
+        i += 1;
+    }
+    out
+}
 
 /// Derives `scanIdx` (clause 7.4.9.11): 0 diagonal, 1 horizontal, 2 vertical.
 ///
@@ -51,15 +76,20 @@ pub fn last_ctx(log2_size: usize, c_idx: usize) -> (usize, usize) {
 }
 
 /// Decodes `last_sig_coeff_x/y_prefix` and their suffixes (clause 9.3.3.10).
-pub fn last_position(d: &mut Dec<'_>, log2_size: usize, c_idx: usize) -> (usize, usize) {
+#[inline(always)]
+pub fn last_position(
+    a: &mut Arith<'_>,
+    ctx: &mut [u8; NUM_CTX],
+    log2_size: usize,
+    c_idx: usize,
+) -> (usize, usize) {
     let (ctx_offset, ctx_shift) = last_ctx(log2_size, c_idx);
     let c_max = (log2_size << 1) - 1;
     let mut prefix = [0usize; 2];
     for (k, base) in [off::LAST_X, off::LAST_Y].into_iter().enumerate() {
         let mut v = 0usize;
         while v < c_max {
-            let ctx = base + ctx_offset + (v >> ctx_shift);
-            if d.cab.decision(ctx) == 0 {
+            if a.decision(&mut ctx[base + ctx_offset + (v >> ctx_shift)]) == 0 {
                 break;
             }
             v += 1;
@@ -70,7 +100,7 @@ pub fn last_position(d: &mut Dec<'_>, log2_size: usize, c_idx: usize) -> (usize,
     for k in 0..2 {
         out[k] = if prefix[k] > 3 {
             let bits = (prefix[k] >> 1) - 1;
-            let suffix = d.cab.bypass_bits(bits as u32) as usize;
+            let suffix = a.bypass_bits(bits as u32) as usize;
             ((1usize << bits) * (2 + (prefix[k] & 1))) + suffix
         } else {
             prefix[k]
@@ -92,84 +122,45 @@ pub struct SigCtx {
 }
 
 impl SigCtx {
-    #[allow(clippy::too_many_arguments)]
+    /// `prev` is `prevCsbf`: one for the sub-block to the right being coded,
+    /// plus two for the one below. `corner` is true for the sub-block that
+    /// holds the DC coefficient.
+    #[inline(always)]
     pub fn new(
-        csbf: &[u8],
+        prev: usize,
         log2_size: usize,
-        c_idx: usize,
-        xs: usize,
-        ys: usize,
-        sb_n: usize,
+        chroma: bool,
+        corner: bool,
         scan_idx: usize,
         ts_ctx: bool,
     ) -> SigCtx {
-        let chroma = if c_idx > 0 { 27 } else { 0 };
-        if ts_ctx {
-            let add = if c_idx == 0 { 42 } else { 43 };
-            return SigCtx {
-                table: &FLAT,
-                add,
-                dc: None,
-            };
-        }
-        if log2_size == 2 {
-            return SigCtx {
-                table: &SIG_MAP_4X4,
-                add: chroma,
-                dc: None,
-            };
-        }
-        let mut prev = 0usize;
-        if xs + 1 < sb_n {
-            prev += csbf[ys * sb_n + xs + 1] as usize;
-        }
-        if ys + 1 < sb_n {
-            prev += (csbf[(ys + 1) * sb_n + xs] as usize) << 1;
-        }
-        let add = if c_idx == 0 {
-            let size = if log2_size == 3 {
-                if scan_idx == 0 { 9 } else { 15 }
-            } else {
-                21
-            };
-            usize::from(xs + ys > 0) * 3 + size
+        let component = if chroma { 27 } else { 0 };
+        let (map, add, dc) = if ts_ctx {
+            (FLAT, 42 + usize::from(chroma), None)
+        } else if log2_size == 2 {
+            (SMALL, component, None)
         } else {
-            chroma + if log2_size == 3 { 9 } else { 12 }
+            let size = match (chroma, log2_size) {
+                (true, 3) => 9,
+                (true, _) => 12,
+                (false, 3) if scan_idx == 0 => 9,
+                (false, 3) => 15,
+                (false, _) => 21,
+            };
+            let inner = if corner || chroma { 0 } else { 3 };
+            let add = component + size + inner;
+            (prev & 3, add, corner.then_some(component))
         };
-        SigCtx {
-            table: &SIG_PATTERN[prev & 3],
-            add,
-            dc: if xs + ys == 0 { Some(chroma) } else { None },
-        }
+        let table = &SIG_SCAN[map][scan_idx];
+        SigCtx { table, add, dc }
     }
 
-    /// `ctxInc` of scan position `m`, whose raster index in the sub-block is `raster`.
-    #[inline]
-    pub fn at(&self, m: usize, raster: usize) -> usize {
+    /// `ctxInc` of scan position `m`.
+    #[inline(always)]
+    pub fn at(&self, m: usize) -> usize {
         match self.dc {
             Some(dc) if m == 0 => dc,
-            _ => self.table[raster & 15] as usize + self.add,
+            _ => usize::from(self.table[m & 15]) + self.add,
         }
-    }
-}
-
-/// Decodes `coeff_abs_level_remaining` (clause 9.3.3.11).
-pub fn read_remaining(d: &mut Dec<'_>, rice: u32) -> Result<u32> {
-    let mut prefix = 0u32;
-    while d.cab.bypass() == 1 {
-        prefix += 1;
-        if prefix > 24 {
-            return Err(Error::InvalidData(
-                "coeff_abs_level_remaining prefix too long",
-            ));
-        }
-    }
-    if prefix < 3 {
-        let suffix = d.cab.bypass_bits(rice);
-        Ok((prefix << rice) + suffix)
-    } else {
-        let extra = prefix - 3;
-        let suffix = d.cab.bypass_bits(extra + rice);
-        Ok(suffix + (((1u32 << extra) + 3 - 1) << rice))
     }
 }

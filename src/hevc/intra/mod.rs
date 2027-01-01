@@ -2,6 +2,7 @@
 
 mod pred;
 mod smooth;
+mod turn;
 
 pub use pred::predict;
 pub use smooth::{filter_refs, smooths};
@@ -41,14 +42,14 @@ impl Refs {
     }
 
     /// Writes `p[-1][y]`.
-    #[inline]
+    #[cfg(test)]
     pub fn set_left(&mut self, y: isize, v: u16) {
         let i = (2 * self.n as isize - 1 - y) as usize;
         self.buf[i] = v;
     }
 
     /// Writes `p[x][-1]`.
-    #[inline]
+    #[cfg(test)]
     pub fn set_top(&mut self, x: isize, v: u16) {
         let i = (2 * self.n as isize + 1 + x) as usize;
         self.buf[i] = v;

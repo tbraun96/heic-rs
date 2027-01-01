@@ -18,12 +18,12 @@ Author: Thomas Braun (tbraun96@gmail.com)
 Install:
 
     [dependencies]
-    heic-rs = "0.2"
+    heic-rs = "=0.2.1"
 
 For no_std or wasm builds, disable default features:
 
     [dependencies]
-    heic-rs = { version = "0.2", default-features = false }
+    heic-rs = { version = "=0.2.1", default-features = false }
 
 ## Current status, stated plainly
 

@@ -54,7 +54,7 @@ useful on its own. It is a project of **[Avarok](https://avarok.net)**.
 
 ```toml
 [dependencies]
-heic-rs = "0.2"
+heic-rs = "=0.2.1" # exact: no later version reaches you before you choose it
 ```
 
 ```rust
@@ -82,7 +82,7 @@ is one line; the call is `heic_rs::decode` with a `DecodeOptions` that names the
 ```diff
   [dependencies]
 - heic = "0.1"
-+ heic-rs = "0.2"
++ heic-rs = "=0.2.1"
 ```
 
 ```rust
@@ -124,11 +124,11 @@ or [`bench/encode/results.jsonl`](bench/encode/results.jsonl); CI fails if a cha
 
 ### How it compares
 
-| Crate | Language | Licence | unsafe | wasm | C toolchain needed |
-|---|---|---|---|---|---|
-| `heic-rs` | Rust | MIT OR Apache-2.0 | none (`#![forbid(unsafe_code)]`) | yes | no |
-| `libheif-rs` | Rust bindings to C `libheif` | LGPL-3.0 for the library, and in practice GPL-encumbered codec plugins | yes, FFI throughout | no | yes |
-| `heic` (imazen) | pure Rust | AGPL-3.0 | — | — | no |
+| Crate | Language | Licence | unsafe | wasm | C toolchain needed | [dependencies](docs/DEPENDENCIES.md), all levels |
+|---|---|---|---|---|---|---:|
+| `heic-rs` | Rust | MIT OR Apache-2.0 | none (`#![forbid(unsafe_code)]`) | yes | no | 6 |
+| `libheif-rs` | Rust bindings to C `libheif` | LGPL-3.0 for the library, and in practice GPL-encumbered codec plugins | yes, FFI throughout | no | yes | 21, and the C library |
+| `heic` (imazen) | pure Rust | AGPL-3.0 | — | — | no | 11 |
 
 Notes on each alternative, and on browser support, are in [COMPAT.md](docs/COMPAT.md#alternatives).
 
@@ -198,8 +198,8 @@ and both numbers are in [the table](docs/BENCHMARKS.md#against-the-heic-crate).
 **Can I decode HEIC in WebAssembly?** Yes: turn default features off. `wasm/` is the wrapper
 [heic-rs.avarok.net](https://heic-rs.avarok.net) uses to race heic-rs against libheif-js on your device.
 
-**Does it need libheif, libde265, or a C compiler?** No. `cargo build` is the whole story. With
-default features off the crate has zero dependencies; with them on it has exactly one, `rayon`.
+**Does it need libheif, libde265, or a C compiler?** No. With default features off the crate has
+zero dependencies; with them on it has one, `rayon`, which brings five of its own.
 
 **Can I use it in a commercial or closed-source product?** Yes. MIT OR Apache-2.0, with no copyleft
 obligation flowing into your binary. The licence grants no patent rights in the HEVC standard itself

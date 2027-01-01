@@ -244,7 +244,7 @@ Version 0.2.1 fixes colour selection when a file carries more than one parameter
 ## How do I use it?
 
 ```
-cargo add heic-rs
+cargo add heic-rs@=0.2.0
 ```
 
 ```rust
@@ -261,7 +261,7 @@ match decode(&bytes, &options) {
 For `no_std` or the browser, turn default features off:
 
 ```toml
-heic-rs = { version = "0.2", default-features = false }
+heic-rs = { version = "=0.2.0", default-features = false }
 ```
 
 It is free and open source under MIT OR Apache-2.0, at your option.

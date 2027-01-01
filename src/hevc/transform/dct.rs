@@ -14,35 +14,19 @@ mod matrix;
 pub(crate) use matrix::{DCT_MATRIX, DST_MATRIX};
 pub(in crate::hevc) use matrix::{M4, M8, M16, M32, MDST};
 
+use super::loops::{Sink, inverse};
+use super::{Coeffs, SHIFT_1};
+
 #[cfg(any(test, feature = "bench"))]
 #[path = "dct_in_place.rs"]
 mod in_place;
 #[cfg(any(test, feature = "bench"))]
 pub use in_place::inverse_transform;
 
-/// Lower bound `coeffMin` on an intermediate transform coefficient (16 bit).
-const COEFF_MIN: i32 = -32768;
-/// Upper bound `coeffMax` on an intermediate transform coefficient (16 bit).
-const COEFF_MAX: i32 = 32767;
-/// Right shift applied between the two one-dimensional stages (clause 8.6.4.2).
-const STAGE1_SHIFT: u32 = 7;
 /// Lowest bit depth this module accepts; below it `bdShift` would be undefined.
 const MIN_BIT_DEPTH: u8 = 8;
 /// Highest bit depth this module accepts (H.265 range extensions cap).
 const MAX_BIT_DEPTH: u8 = 16;
-
-/// `Clip3(coeffMin, coeffMax, v)` of clause 5, written without `clamp` so that
-/// the transform keeps no panicking path at all; the result fits an `i16`.
-#[allow(clippy::manual_clamp)]
-fn clip_coeff(v: i32) -> i16 {
-    if v < COEFF_MIN {
-        i16::MIN
-    } else if v > COEFF_MAX {
-        i16::MAX
-    } else {
-        v as i16
-    }
-}
 
 /// `bdShift` of clause 8.6.2, or `None` when the bit depth is out of range.
 const fn bd_shift_of(bit_depth: u8) -> Option<u32> {
@@ -53,107 +37,77 @@ const fn bd_shift_of(bit_depth: u8) -> Option<u32> {
     }
 }
 
-/// One 1-D inverse transform: `out[i] = sum_j m[j][i] * src[j]`.
+/// Inverse transforms the block of scaled coefficients `c` (clauses 8.6.4.2
+/// and 8.6.2) and adds the residual to the prediction in `dst`, whose rows are
+/// `stride` apart and which must hold the whole block.
 ///
-/// The sum index is the *row* of `m`, i.e. this multiplies by the transpose,
-/// exactly as clause 8.6.4.2 writes it. Accumulating over `j` on the outside
-/// keeps the inner loop a contiguous multiply-accumulate over two slices.
-///
-/// `terms` is how many of `src`'s entries may be non-zero; the rest add
-/// nothing and are not read. Dropping them is exact, not an approximation.
-/// With `SKIP` set, a zero term inside that range is skipped too, which pays
-/// on the sparse large blocks and costs a mispredicted branch on dense 4x4s.
-///
-/// The largest attainable magnitude is `32 * 32768 * 90 = 94_371_840`, well
-/// inside `i32`, because both stages take 16-bit-clipped inputs.
-fn mul_1d<const N: usize, const SKIP: bool>(
-    m: &[[i16; N]; N],
-    src: &[i16; N],
-    terms: usize,
-) -> [i32; N] {
-    let mut acc = [0i32; N];
-    for j in 0..core::cmp::min(terms, N) {
-        let c = i32::from(src[j]);
-        if SKIP && c == 0 {
-            continue;
-        }
-        let row = &m[j];
-        for i in 0..N {
-            acc[i] += i32::from(row[i]) * c;
-        }
-    }
-    acc
-}
-
-/// The two-dimensional inverse transform for one `N`x`N` block.
-///
-/// `src` is row-major with `d[x][y]` at `src[y * N + x]`, every entry of it
-/// outside the top-left `rows` x `cols` rectangle zero; `dst` receives the
-/// residual `r[x][y]` at the same position.
-///
-/// With `BOUNDED` set, both stages sum only over that rectangle. A 4x4 block
-/// is too small for the bound to pay for itself, so it runs the full,
-/// branch-free matrix product instead; the two give identical results
-/// because the skipped terms are all zero.
-fn two_stage<const N: usize, const BOUNDED: bool>(
-    src: &[i32],
-    dst: &mut [i32],
-    m: &[[i16; N]; N],
-    bd_shift: u32,
-    (rows, cols): (usize, usize),
+/// `n` is 4, 8, 16 or 32, `dst7` selects the DST-VII of 4x4 luma blocks and
+/// `bit_depth` is 8 to 16. `bounds` is `(rows, cols)`, a top-left rectangle
+/// outside which every coefficient is zero.
+pub fn add_inverse(
+    c: &Coeffs,
+    n: usize,
+    dst7: bool,
+    bit_depth: u8,
+    bounds: (usize, usize),
+    dst: &mut [u16],
+    stride: usize,
 ) {
-    let b = &src[..N * N];
-    let out = &mut dst[..N * N];
-    let (rows, cols) = if BOUNDED {
-        (rows.min(N), cols.min(N))
-    } else {
-        (N, N)
-    };
-    let rnd = 1i32 << (bd_shift - 1);
-    if BOUNDED && rows == 1 {
-        // Only the first coefficient row is non-zero, so the column stage
-        // gives every row of g the same values, m[0][y] * d[x] with m[0][y]
-        // equal to m[0][0] for every y of the DCT. The row stage therefore
-        // produces one residual row, repeated down the block.
-        let mut g0 = [0i16; N];
-        for (g, &c) in g0.iter_mut().zip(b.iter()).take(cols) {
-            let c = i32::from(clip_coeff(c));
-            *g = clip_coeff((i32::from(m[0][0]) * c + (1 << (STAGE1_SHIFT - 1))) >> STAGE1_SHIFT);
-        }
-        let mut row = mul_1d::<N, true>(m, &g0, cols);
-        for v in row.iter_mut() {
-            *v = (*v + rnd) >> bd_shift;
-        }
-        for o in out.chunks_exact_mut(N) {
-            o.copy_from_slice(&row);
-        }
+    let bd_shift = 20 - u32::from(bit_depth);
+    if bounds == (1, 1) && !dst7 {
+        // The first basis function is 64 throughout.
+        let g = (i32::from(c[0]) * 64 + (1 << (SHIFT_1 - 1))) >> SHIFT_1;
+        let r = (g * 64 + (1 << (bd_shift - 1))) >> bd_shift;
+        add_each(n, bit_depth, dst, stride, |_| r);
         return;
     }
-    // g[y][x], the clipped output of the column stage. Columns at or past
-    // `cols` have an all-zero source, so they stay zero and are not computed;
-    // the second stage is then told to stop summing there.
-    let mut g = [[0i16; N]; N];
-    let mut col = [0i16; N];
-    for x in 0..cols {
-        for j in 0..rows {
-            col[j] = clip_coeff(b[j * N + x]);
-        }
-        let e = mul_1d::<N, BOUNDED>(m, &col, rows);
-        for y in 0..N {
-            g[y][x] = clip_coeff((e[y] + (1 << (STAGE1_SHIFT - 1))) >> STAGE1_SHIFT);
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    {
+        let max = ((1u32 << bit_depth) - 1) as u16;
+        let to = &mut super::stages::AddTo { dst, stride, max };
+        super::stages::inverse(c, n, dst7, bd_shift, bounds, to);
+    }
+    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+    {
+        let max = (1i32 << bit_depth) - 1;
+        inverse(
+            c,
+            n,
+            dst7,
+            bd_shift,
+            bounds,
+            &mut AddTo { dst, stride, max },
+        );
+    }
+}
+
+/// Adds the residual to the samples of a block.
+#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+struct AddTo<'a> {
+    dst: &'a mut [u16],
+    stride: usize,
+    max: i32,
+}
+
+#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+impl Sink for AddTo<'_> {
+    #[inline(always)]
+    fn row<const N: usize>(&mut self, y: usize, r: &[i32; N]) {
+        let max = self.max;
+        if let Some(row) = self.dst[y * self.stride..].first_chunk_mut::<N>() {
+            for (v, r) in row.iter_mut().zip(r) {
+                *v = (i32::from(*v) + r).clamp(0, max) as u16;
+            }
         }
     }
-    for y in 0..N {
-        if BOUNDED && cols == 1 {
-            // One column of g means every sample of row y is m[0][i] * g[y][0]
-            // with m[0][i] flat across the DCT's first basis row.
-            out[y * N..y * N + N].fill((i32::from(m[0][0]) * i32::from(g[y][0]) + rnd) >> bd_shift);
-            continue;
-        }
-        let r = mul_1d::<N, BOUNDED>(m, &g[y], cols);
-        for i in 0..N {
-            out[y * N + i] = (r[i] + rnd) >> bd_shift;
-        }
+}
+
+/// Stores the residual as it is.
+struct StoreTo<'a>(&'a mut [i32]);
+
+impl Sink for StoreTo<'_> {
+    fn row<const N: usize>(&mut self, y: usize, r: &[i32; N]) {
+        self.0[y * N..][..N].copy_from_slice(r);
     }
 }
 
@@ -186,48 +140,58 @@ pub fn inverse_transform_into(
         dst[..n * n].copy_from_slice(&src[..n * n]);
         return;
     };
-    match (tr_type, n) {
-        (1, 4) => two_stage::<4, false>(src, dst, &MDST, bd_shift, bounds),
-        (0, 4) => two_stage::<4, false>(src, dst, &M4, bd_shift, bounds),
-        (0, 8) => two_stage::<8, true>(src, dst, &M8, bd_shift, bounds),
-        (0, 16) => two_stage::<16, true>(src, dst, &M16, bd_shift, bounds),
-        (0, 32) => two_stage::<32, true>(src, dst, &M32, bd_shift, bounds),
-        _ => dst[..n * n].copy_from_slice(&src[..n * n]),
-    }
-}
-
-/// Transform-skip residual derivation (clause 8.6.2) for one block.
-///
-/// `block` holds d[x][y] and receives r[x][y]. `rotate` is
-/// `transform_skip_rotation_enabled_flag` (always false for Main profiles).
-///
-/// `block` is left untouched when `n` is not 4, 8, 16 or 32, when `bit_depth`
-/// is outside 8..=16, or when `block` is shorter than `n * n`.
-pub fn transform_skip(block: &mut [i32], n: usize, bit_depth: u8, rotate: bool) {
-    let log2_n: u32 = match n {
-        4 => 2,
-        8 => 3,
-        16 => 4,
-        32 => 5,
-        _ => return,
-    };
-    let bd_shift = match bd_shift_of(bit_depth) {
-        Some(s) => s,
-        None => return,
-    };
-    if block.len() < n * n {
+    let known = matches!((tr_type, n), (1, 4) | (0, 4 | 8 | 16 | 32));
+    if !known {
+        dst[..n * n].copy_from_slice(&src[..n * n]);
         return;
     }
-    let b = &mut block[..n * n];
-    // Reading d[n-1-x][n-1-y] into r[x][y] is exactly a reversal of the
-    // row-major block, since (n-1-y) * n + (n-1-x) == n * n - 1 - (y * n + x).
-    if rotate {
-        b.reverse();
+    let mut c = [0i16; 1024];
+    for (c, &v) in c.iter_mut().zip(&src[..n * n]) {
+        *c = v.clamp(-32768, 32767) as i16;
     }
-    let ts_shift = 5 + log2_n;
-    let rnd = 1i32 << (bd_shift - 1);
-    for v in b.iter_mut() {
-        *v = ((*v << ts_shift) + rnd) >> bd_shift;
+    inverse(&c, n, tr_type == 1, bd_shift, bounds, &mut StoreTo(dst));
+}
+
+/// Adds the residual of a block with `transform_skip_flag` (clause 8.6.2) to
+/// the prediction in `dst`. `rotate` is `transform_skip_rotation_enabled_flag`,
+/// always false for the Main profiles.
+pub fn add_skipped(
+    c: &Coeffs,
+    n: usize,
+    bit_depth: u8,
+    rotate: bool,
+    dst: &mut [u16],
+    stride: usize,
+) {
+    let (ts_shift, bd_shift) = (5 + n.trailing_zeros(), 20 - u32::from(bit_depth));
+    let round = 1i32 << (bd_shift - 1);
+    add_each(n, bit_depth, dst, stride, |at| {
+        // Reading d[n-1-x][n-1-y] into r[x][y] is a reversal of the block:
+        // (n-1-y) * n + (n-1-x) == n * n - 1 - (y * n + x).
+        let at = if rotate { n * n - 1 - at } else { at };
+        ((i32::from(c[at]) << ts_shift) + round) >> bd_shift
+    });
+}
+
+/// Adds the residual of a block with `cu_transquant_bypass_flag`, which is its
+/// coefficient levels, to the prediction in `dst`.
+pub fn add_bypassed(c: &Coeffs, n: usize, bit_depth: u8, dst: &mut [u16], stride: usize) {
+    add_each(n, bit_depth, dst, stride, |at| i32::from(c[at]));
+}
+
+/// Adds `residual(y * n + x)` to every sample of a block.
+fn add_each(
+    n: usize,
+    bit_depth: u8,
+    dst: &mut [u16],
+    stride: usize,
+    residual: impl Fn(usize) -> i32,
+) {
+    let max = (1i32 << bit_depth) - 1;
+    for (y, row) in dst.chunks_mut(stride).take(n).enumerate() {
+        for (x, v) in row[..n].iter_mut().enumerate() {
+            *v = (i32::from(*v) + residual(y * n + x)).clamp(0, max) as u16;
+        }
     }
 }
 

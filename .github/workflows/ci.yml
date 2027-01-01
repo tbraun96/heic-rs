@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Every shown install line pins this version exactly
+        run: bash scripts/check-pins.sh
       - name: Check that no tracked Rust file exceeds 250 lines
         shell: bash
         run: |
@@ -102,6 +104,24 @@ jobs:
       # wasm/ is the browser wrapper the site's live demo loads; its own workspace.
       - run: cargo fmt --manifest-path wasm/Cargo.toml -- --check
       - run: cargo clippy --manifest-path wasm/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
+
+  wasm-simd:
+    name: tests in WebAssembly with SIMD
+    # The vector code is compiled for WebAssembly only, so the native tests do not run it.
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: -C target-feature=+simd128
+      CARGO_TARGET_WASM32_WASIP1_RUNNER: wasmtime run --dir .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip1
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: wasmtime
+      - run: cargo test --target wasm32-wasip1 --lib --no-default-features --features std
 
   docs:
     name: rustdoc

@@ -66,8 +66,17 @@ pub fn luma_mode(d: &mut Dec<'_>, x0: usize, y0: usize, log2_size: usize) -> Res
 /// Derives `candModeList` for the prediction block at `(x, y)` (clause 8.4.2).
 fn candidates(d: &Dec<'_>, x: usize, y: usize) -> [u8; 3] {
     let ctb_mask = (1usize << d.sps.log2_ctb) - 1;
-    let a = neighbour_mode(d, x, y, x as isize - 1, y as isize, false);
-    let b = neighbour_mode(d, x, y, x as isize, y as isize - 1, y & ctb_mask == 0);
+    let a = if d.left_available(x, y) {
+        mode_or_dc(d, x - 1, y)
+    } else {
+        DC
+    };
+    // Never from the coding tree block above, and within this one it is there.
+    let b = if y & ctb_mask != 0 {
+        mode_or_dc(d, x, y - 1)
+    } else {
+        DC
+    };
     if a == b {
         if a < 2 {
             [PLANAR, DC, VER]
@@ -86,16 +95,13 @@ fn candidates(d: &Dec<'_>, x: usize, y: usize) -> [u8; 3] {
     }
 }
 
-/// `candIntraPredModeX` for one neighbour.
-fn neighbour_mode(d: &Dec<'_>, x: usize, y: usize, nx: isize, ny: isize, above_ctb: bool) -> u8 {
-    if above_ctb || !d.available(x, y, nx, ny) {
+/// `candIntraPredModeX` of an available neighbour.
+#[inline]
+fn mode_or_dc(d: &Dec<'_>, x: usize, y: usize) -> u8 {
+    if d.pic.cu_flags[d.pic.idx4(x, y)] & flags::PCM != 0 {
         return DC;
     }
-    let (nx, ny) = (nx as usize, ny as usize);
-    if d.pic.cu_flags[d.pic.idx4(nx, ny)] & flags::PCM != 0 {
-        return DC;
-    }
-    d.mode_at(nx, ny)
+    d.mode_at(x, y)
 }
 
 /// Parses `intra_chroma_pred_mode` and derives `IntraPredModeC` (clause 8.4.3).

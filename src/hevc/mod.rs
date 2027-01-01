@@ -33,6 +33,7 @@ mod error;
 mod filter;
 mod frame;
 mod intra;
+mod lanes;
 mod nal;
 mod picture;
 mod ps;
