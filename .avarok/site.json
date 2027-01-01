@@ -1,6 +1,28 @@
 {
+  "dependencies": {
+    "measured_at": "2027-01-01",
+    "other_targets": [],
+    "ours": {
+      "compiled_in": 0,
+      "installed": 6,
+      "name": "heic-rs",
+      "registry": "crates.io",
+      "total": 6,
+      "version": "0.2.2"
+    },
+    "platform": "x86_64-unknown-linux-gnu",
+    "summary": "dependencies: 6, heic 24",
+    "target": {
+      "compiled_in": 0,
+      "installed": 24,
+      "name": "heic",
+      "registry": "crates.io",
+      "total": 24,
+      "version": "0.2.1"
+    }
+  },
   "generated": "Generated from city.yaml in https://github.com/Avarok-Cybersecurity/avarok-map. Do not edit; open a pull request there.",
-  "generated_from": "c13c9f51a757a20c969df9d59c7add398379e9d7",
+  "generated_from": "160427133edfd921aaa39a83d9dfd920d0b79c34",
   "identity": {
     "category": {
       "id": "copyleft",
@@ -104,11 +126,18 @@
       "tagline": "geohashes for Python"
     },
     {
-      "headline": "3.14× faster than inferno 0.12.8 from perf output to the finished flame graph, with identical output",
+      "headline": "2.30× faster than inferno 0.12.8 from a recording of the Rust compiler to the finished flame graph",
       "id": "flintstack",
       "name": "flintstack",
       "site": "https://flintstack.avarok.net",
       "tagline": "flame graphs"
+    },
+    {
+      "headline": "15.65× faster than hifitime 4.3.3 from the epoch of a satellite navigation record to its GPS week",
+      "id": "leaptick",
+      "name": "leaptick",
+      "site": "https://leaptick.avarok.net",
+      "tagline": "time scales and epochs"
     },
     {
       "headline": "LLM inference engine in pure Rust and CUDA, with an OpenAI-compatible server",
@@ -200,40 +229,37 @@
       "name": "heic-rs",
       "registry": "crates.io",
       "url": "https://crates.io/crates/heic-rs",
-      "version": "0.2.1"
+      "version": "0.2.2"
     }
   ],
   "replaces": [
     {
-      "benchmark": {
-        "headline": "4.28× faster decoding a 2048×1536 image of twelve tiles",
-        "source": "https://github.com/tbraun96/heic-rs/blob/fac0a5b36e41ce4c4cb4ed239e026951482c22b3/README.md"
-      },
+      "benchmark": null,
       "license": "AGPL-3.0-only or commercial",
       "name": "heic",
       "reasons_obsoleted": [
         {
           "kind": "license",
-          "source": "https://github.com/tbraun96/heic-rs/blob/fac0a5b36e41ce4c4cb4ed239e026951482c22b3/README.md",
+          "source": "https://github.com/tbraun96/heic-rs/blob/6d786a2a549c0427406063467ad2cd9ca629ed55/README.md",
           "text": "MIT OR Apache-2.0; the heic crate is AGPL-3.0"
         },
         {
-          "kind": "speed",
-          "source": "https://github.com/tbraun96/heic-rs/blob/fac0a5b36e41ce4c4cb4ed239e026951482c22b3/README.md",
-          "text": "4.28× faster than the heic crate on a twelve-tile image"
-        },
-        {
           "kind": "no-c-toolchain",
-          "source": "https://github.com/tbraun96/heic-rs/blob/fac0a5b36e41ce4c4cb4ed239e026951482c22b3/README.md",
+          "source": "https://github.com/tbraun96/heic-rs/blob/6d786a2a549c0427406063467ad2cd9ca629ed55/README.md",
           "text": "No C toolchain and no unsafe"
         },
         {
           "kind": "wasm",
-          "source": "https://github.com/tbraun96/heic-rs/blob/fac0a5b36e41ce4c4cb4ed239e026951482c22b3/README.md",
+          "source": "https://github.com/tbraun96/heic-rs/blob/6d786a2a549c0427406063467ad2cd9ca629ed55/README.md",
           "text": "no_std-friendly and wasm-ready"
+        },
+        {
+          "kind": "supply-chain",
+          "source": "https://github.com/Avarok-Cybersecurity/avarok-map/blob/main/data/dependencies.json",
+          "text": "6 dependencies on all levels; heic 0.2.1 has 24"
         }
       ],
-      "reference_version": "0.1.6",
+      "reference_version": "0.2.1",
       "registry": "crates.io:heic",
       "url": "https://crates.io/crates/heic"
     }
