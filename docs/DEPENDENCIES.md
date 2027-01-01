@@ -25,4 +25,4 @@ on threads that stay alive, with borrowed data, takes `unsafe` code, which this 
 `parallel` and all six are gone.
 
 An exact pin (`"=0.2.2"`) means that no later version reaches you before you choose it. It does not fix the packages
-heic-rs itself needs; your `Cargo.lock` does.
+heic-rs itself needs; your `Cargo.lock` does. That lock file lists 6 other packages, the ones in the table above.
