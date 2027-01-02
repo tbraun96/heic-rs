@@ -109,7 +109,7 @@ pub fn parse(
     }
     if pps.slice_header_extension {
         let n = r.ue()? as usize;
-        r.skip(n * 8)?;
+        r.skip(n.saturating_mul(8))?;
     }
     // byte_alignment(): alignment_bit_equal_to_one then zero bits.
     r.u1()?;

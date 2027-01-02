@@ -71,10 +71,12 @@ pub fn parse(data: &[u8]) -> Result<Sps> {
         r.ue()?;
         r.ue()?;
     }
-    let log2_min_cb = r.ue_plus(3)? as usize;
-    let log2_ctb = log2_min_cb + r.ue()? as usize;
-    let log2_min_tb = r.ue_plus(2)? as usize;
-    let log2_max_tb = log2_min_tb + r.ue()? as usize;
+    // Each sum in `u32`, checked: in a 32-bit `usize` (WebAssembly) it would wrap past the limits.
+    let log2_min_cb = r.ue_plus(3)?;
+    let log2_ctb = r.ue_plus(log2_min_cb)? as usize;
+    let log2_min_tb = r.ue_plus(2)?;
+    let log2_max_tb = r.ue_plus(log2_min_tb)? as usize;
+    let (log2_min_cb, log2_min_tb) = (log2_min_cb as usize, log2_min_tb as usize);
     if log2_ctb > 6 || log2_min_cb < 3 || log2_max_tb > 5 || log2_min_tb >= log2_min_cb {
         return Err(Error::InvalidData("implausible block size configuration"));
     }
@@ -95,8 +97,9 @@ pub fn parse(data: &[u8]) -> Result<Sps> {
     if pcm_enabled {
         pbd_y = r.u(4)? as u8 + 1;
         pbd_c = r.u(4)? as u8 + 1;
-        l2minp = r.ue_plus(3)? as usize;
-        l2maxp = l2minp + r.ue()? as usize;
+        let log2_min_pcm = r.ue_plus(3)?;
+        l2minp = log2_min_pcm as usize;
+        l2maxp = r.ue_plus(log2_min_pcm)? as usize;
         pcm_lf = r.u1()? != 0;
         // PCM samples are no deeper than the picture's (reported by s17sh70x2jfl031ag against
         // 0.1.3: `bit_depth - pcm_bit_depth` underflowed), and a PCM block is 8 to 32 samples a
