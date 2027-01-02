@@ -33,7 +33,7 @@ lossless, heifer is 1.8x faster than heic-rs, with files 31% smaller.
 
 ---
 
-**Status.** Version 0.2.2, [on crates.io](https://crates.io/crates/heic-rs); API documentation on [docs.rs](https://docs.rs/heic-rs).
+**Status.** Version 0.2.3, [on crates.io](https://crates.io/crates/heic-rs); API documentation on [docs.rs](https://docs.rs/heic-rs).
 
 **What it is.** `heic-rs` reads the HEIC and HEIF files an iPhone or a Mac produces — the ISOBMFF
 container, the HEVC still-picture bitstream inside it, the grid of tiles a photograph is stored as,
@@ -54,7 +54,7 @@ useful on its own. It is a project of **[Avarok](https://avarok.net)**.
 
 ```toml
 [dependencies]
-heic-rs = "=0.2.2" # exact: no later version reaches you before you choose it
+heic-rs = "=0.2.3" # exact: no later version reaches you before you choose it
 ```
 
 ```rust
@@ -82,7 +82,7 @@ is one line; the call is `heic_rs::decode` with a `DecodeOptions` that names the
 ```diff
   [dependencies]
 - heic = "0.1"
-+ heic-rs = "=0.2.2"
++ heic-rs = "=0.2.3"
 ```
 
 ```rust

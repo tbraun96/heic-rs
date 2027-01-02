@@ -131,7 +131,7 @@ The core is `no_std` + `alloc`. Turn off default features to drop `std`, the `io
 
 ```toml
 [dependencies]
-heic-rs = { version = "=0.2.2", default-features = false }
+heic-rs = { version = "=0.2.3", default-features = false }
 ```
 
 CI checks the wasm target on every push:
