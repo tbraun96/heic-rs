@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A scaling list whose coefficient differences are outside the standard's -128 to 127 is refused as
+  invalid data. Near the top of the 32-bit range, adding one overflowed: a panic in builds with
+  overflow checks, a meaningless coefficient in release builds. Found by CI's fuzzing of `probe`.
+- Block sizes and skipped lengths read from a file are added with checks, so a 32-bit build
+  (WebAssembly) refuses the same files as a 64-bit one.
+
 ### Performance
 
 - Looking up a grid's ICC profile and `nclx`, and checking that its tiles are not derivations,

@@ -109,10 +109,11 @@ impl<'a> BitReader<'a> {
 
     /// Skips `n` bits.
     pub fn skip(&mut self, n: usize) -> Result<()> {
-        if self.pos + n > self.end {
-            return Err(Error::Truncated);
-        }
-        self.pos += n;
+        self.pos = self
+            .pos
+            .checked_add(n)
+            .filter(|&pos| pos <= self.end)
+            .ok_or(Error::Truncated)?;
         Ok(())
     }
 

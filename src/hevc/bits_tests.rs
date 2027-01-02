@@ -139,3 +139,11 @@ fn ue_plus_refuses_a_sum_past_u32() {
     );
     assert_eq!(r.ue_plus(8).expect("small"), 13);
 }
+
+#[test]
+fn skipping_past_the_end_of_memory_is_truncation() {
+    let mut r = BitReader::new(&[0xff; 4]);
+    r.u1().expect("one bit");
+    assert!(matches!(r.skip(usize::MAX), Err(Error::Truncated)));
+    r.skip(31).expect("the rest is still there");
+}

@@ -60,3 +60,12 @@ fn an_exp_golomb_value_at_the_top_of_its_range_is_refused() {
     assert!(std::panic::catch_unwind(|| heic_rs::probe(file)).is_ok());
     assert!(!panics(file));
 }
+
+/// A `scaling_list_delta_coef` near the top of the `se(v)` range: adding it to the coefficient
+/// before overflowed `i32` (`ps/scaling.rs`). Found by CI's `probe` fuzz run in January 2027.
+#[test]
+fn a_scaling_list_delta_at_the_top_of_its_range_is_refused() {
+    let file = include_bytes!("fixtures/fuzz/probe-scaling-list-delta-overflow.bin");
+    assert!(std::panic::catch_unwind(|| heic_rs::probe(file)).is_ok());
+    assert!(!panics(file));
+}

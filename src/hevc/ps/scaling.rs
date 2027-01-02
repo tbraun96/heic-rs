@@ -79,15 +79,20 @@ pub fn parse(r: &mut BitReader<'_>, d: &mut ScalingListData) -> Result<()> {
             } else {
                 let mut next = 8i32;
                 if size_id > 1 {
-                    let dc = r.se()? + 8;
-                    if !(1..=255).contains(&dc) {
-                        return Err(Error::InvalidData("scaling_list_dc_coef out of range"));
-                    }
+                    // scaling_list_dc_coef_minus8 lies in -7..=247 (7.4.5).
+                    let dc = r
+                        .se()?
+                        .checked_add(8)
+                        .filter(|dc| (1..=255).contains(dc))
+                        .ok_or(Error::InvalidData("scaling_list_dc_coef out of range"))?;
                     d.dc[size_id - 2][matrix_id] = dc as u8;
                     next = dc;
                 }
                 for coef in &mut d.lists[size_id][matrix_id][..coef_num] {
                     let delta = r.se()?;
+                    if !(-128..=127).contains(&delta) {
+                        return Err(Error::InvalidData("scaling_list_delta_coef out of range"));
+                    }
                     next = (next + delta + 256).rem_euclid(256);
                     *coef = next as u8;
                 }
@@ -184,3 +189,7 @@ fn upsample(list: &[u8; 64], out: &mut [u8], n: usize, f: usize, scan: &[[u8; 2]
         }
     }
 }
+
+#[cfg(test)]
+#[path = "scaling_tests.rs"]
+mod tests;
